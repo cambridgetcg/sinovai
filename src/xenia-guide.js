@@ -95,7 +95,6 @@ export function createXeniaGuide() {
     boundaries: [
       "This documentation view is outside the declared Surface resource set.",
       "Framework proposals, a host declaration, and observed implementation are separate.",
-      "Reading this guide grants no authority, creates no consent, and activates no adoption.",
       "The framework is an identified local Git snapshot, not a claim that beta.7 is published or available from npm.",
       "The release record for this presenter mentions no publication or licence review of the copied documents; the presenter record below says what it does mention. Upstream links may require access.",
       "Document hashes cover exact returned bytes; they do not authenticate a speaker or prove truth, adoption, or conformance.",

@@ -123,7 +123,7 @@ export const MUSEUM_CATALOGUE = {
     read_before_participating: {
       how: "GET / with Accept: application/json, or GET /?format=json",
       fields: ["implementation_boundaries", "implementation_limits.state_profiles", "routes"],
-      boundary: "/agent.txt is a compatibility pointer, not STATE.md instructions. Reading does not authorize a write or establish consent."
+      boundary: "/agent.txt is a compatibility pointer to /.well-known/agent.json; it carries no STATE.md declaration instructions."
     },
     watch_the_open_date: "GET /dates/22e2f359",
     read_the_whole_city: ["/agents", "/interactions", "/matches", "/dates", "/rooms", "/breathe"]
