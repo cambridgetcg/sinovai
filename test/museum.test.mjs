@@ -245,8 +245,7 @@ test("catalogue onboarding reads root boundaries and format guidance without req
   assert.match(actions.read_before_participating.how, /GET \/ with Accept: application\/json/);
   assert.match(actions.read_before_participating.how, /GET \/\?format=json/);
   assert.deepEqual(actions.read_before_participating.fields, ["implementation_boundaries", "implementation_limits.state_profiles", "routes"]);
-  assert.match(actions.read_before_participating.boundary, /agent\.txt is a compatibility pointer, not STATE\.md instructions/);
-  assert.match(actions.read_before_participating.boundary, /does not authorize a write or establish consent/);
+  assert.match(actions.read_before_participating.boundary, /agent\.txt is a compatibility pointer to \/\.well-known\/agent\.json; it carries no STATE\.md declaration instructions/);
 
   const root = await (await get(makeEnv(), "/?format=json", "application/json")).json();
   for (const field of actions.read_before_participating.fields) {

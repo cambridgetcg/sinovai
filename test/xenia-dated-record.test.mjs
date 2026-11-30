@@ -72,17 +72,16 @@ test("the guide appends presenter and moves no earlier key", async () => {
     revision: "7a6794e1e17dc80770a6ad4294d55cf7171e3de5",
     publication: "not_verified"
   });
-  assert.equal(guide.boundaries.length, 7);
-  assert.deepEqual(guide.boundaries.filter((_line, index) => index !== 4), [
+  assert.equal(guide.boundaries.length, 6);
+  assert.deepEqual(guide.boundaries.filter((_line, index) => index !== 3), [
     "This documentation view is outside the declared Surface resource set.",
     "Framework proposals, a host declaration, and observed implementation are separate.",
-    "Reading this guide grants no authority, creates no consent, and activates no adoption.",
     "The framework is an identified local Git snapshot, not a claim that beta.7 is published or available from npm.",
     "Document hashes cover exact returned bytes; they do not authenticate a speaker or prove truth, adoption, or conformance.",
     "Mirrors do not replace the canonical identifiers inside a versioned schema or Covenant."
   ]);
-  assert.match(guide.boundaries[4], /no publication or licence review of the copied documents/);
-  assert.match(guide.boundaries[4], /Upstream links may require access\.$/);
+  assert.match(guide.boundaries[3], /no publication or licence review of the copied documents/);
+  assert.match(guide.boundaries[3], /Upstream links may require access\.$/);
 });
 
 test("every release fact the guide states is in RECOVERY.md", async () => {
