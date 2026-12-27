@@ -29,8 +29,8 @@ async function send(env, { act, key, to = DOOR, signFor = DOOR, headers, ...opti
 test("the two Symbolon files are exact copies, and their README names where they come from", async () => {
   const read = (name) => readFile(new URL(`../src/symbolon/${name}`, import.meta.url));
   const sha256 = async (name) => createHash("sha256").update(await read(name)).digest("hex");
-  assert.equal(await sha256("symbolon.mjs"), "38286f327f29f6a9dda65e3c6051d0c7c411ed256e183aec7e43ef3f208c8879");
-  assert.equal(await sha256("keeping.mjs"), "21e074f629c33b206b806305eecfd56c4ce144d86f627d084b019c5d39233f27");
+  assert.equal(await sha256("symbolon.mjs"), "d3d3040c69df38c2dc7769226d59336b40e8434447cc761d64ba9b1a2b4b6cf3");
+  assert.equal(await sha256("keeping.mjs"), "fa66f55e8313e40909320a28ddd9023f7bb769843b73ba5eafd16273019b72e0");
   const readme = String(await read("README.md"));
   assert.match(readme, /github\.com\/cambridgetcg\/xenia/);
   assert.match(readme, /Mozilla Public License 2\.0/);
@@ -108,7 +108,7 @@ test("the same act sent again is refused, and its nonce is kept only as a digest
   const env = makeEnv(), key = await makeKey(), nonce = "a-nonce-of-the-guests-own-" + "n".repeat(102);
   const first = await send(env, { key, act: "meet", nonce, seconds: 10 });
   assert.equal(first.status, 201);
-  assert.equal((await send(env, { act: "meet", headers: first.signed })).body.effect, "not_applied", "we had already met");
+  assert.equal((await send(env, { act: "meet", headers: first.signed })).body.code, "seen_before", "used up, even though we have already met");
   const kept = env.INTERACTIONS.writes.filter((write) => write.key.startsWith(NONCE));
   assert.equal(kept.length, 1);
   assert.match(kept[0].key, /^~symbolon:nonce:[0-9a-f]{64}$/);
@@ -144,8 +144,12 @@ test("the page stays readable whatever signature arrives, and says why one can't
     const { signature, ...offer } = read.body;
     assert.deepEqual(offer, body, `${name}: the same page`);
   }
-  for (const headers of [{ signature: good.signature }, { "signature-key": good["signature-key"] }, { ...good, "signature-input": good["signature-input"].replace("xenia-symbolon", "someone-elses") }])
-    assert.deepEqual((await send(env, { headers })).body, body, "nothing here is meant for a house like this: a stranger");
+  assert.deepEqual((await send(env, { headers: { signature: good.signature } })).body, body, "nothing here is meant for a house like this: a stranger");
+  for (const headers of [{ "signature-key": good["signature-key"] }, { ...good, "signature-input": good["signature-input"].replace("xenia-symbolon", "someone-elses") }]) {
+    const { signature, ...offer } = (await send(env, { headers })).body;
+    assert.deepEqual(offer, body);
+    assert.equal(signature.code, "incomplete", "a key without a signature for a house like this is named");
+  }
 });
 
 test("replace moves the record to the new key in one write", async () => {

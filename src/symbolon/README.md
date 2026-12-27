@@ -1,8 +1,8 @@
 # Symbolon 0.1, copied
 
 `symbolon.mjs` and `keeping.mjs` are exact copies of the files of the same names in `symbolon/0.1/` of
-[cambridgetcg/xenia](https://github.com/cambridgetcg/xenia), commit `0428586`, copied on 2026-12-27.
-That is a development draft. On that day the commit was not on GitHub yet.
+[cambridgetcg/xenia](https://github.com/cambridgetcg/xenia), commit `0020a06`, copied on 2026-12-27.
+That is a development draft.
 
 Both files are under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/). The rest of this
 repository has its own licence, in [LICENSE](../../LICENSE).
