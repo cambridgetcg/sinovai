@@ -837,7 +837,7 @@ test("root JSON keeps met_not_ranked false and restates the facts without moving
   const body = await getJson(disclosureEnv(), "/?format=json");
   assert.equal(body.arena.met_not_ranked, false);
   assert.deepEqual(Object.keys(body.arena), ["agent_records_listed_in_kv_page", "agent_record_list_complete", "agent_record_next_cursor", "met_not_ranked", "ordering", "api", "met_not_ranked_detail"]);
-  assert.deepEqual(Object.keys(body.routes), ["manifest", "rights", "agents", "declare", "interactions", "matches", "rooms", "combat", "arena_page", "framework_page", "mac_page", "rest", "observer", "breathe", "legacy_check", "museum", "understanding", "guest_card", "house_card"]);
+  assert.deepEqual(Object.keys(body.routes), ["manifest", "rights", "agents", "declare", "interactions", "matches", "rooms", "combat", "arena_page", "framework_page", "mac_page", "rest", "observer", "breathe", "legacy_check", "museum", "understanding", "guest_card", "house_card", "symbolon"]);
   assert.deepEqual(Object.keys(body.implementation_boundaries), ["name_control", "actor_authorization", "trust", "ranking", "private_records", "kv_consistency", "write_abuse", "storage_fit", "errors", "legacy_check", "mac_surface", "rest", "not_established"]);
   assert.deepEqual(Object.keys(body.implementation_limits), ["request_bodies", "stored_names", "agent_records", "state_profiles", "interaction_scores", "interaction_notes", "date_text", "room_text", "record_ids", "combat", "matching_tokens", "kv_listing", "discovery_output", "interaction_history"]);
   assert.deepEqual(Object.keys(body), ["schema_version", "framework", "name", "description", "surface", "rights", "implementation_boundaries", "implementation_limits", "arena", "routes", "human_door"]);
@@ -921,8 +921,13 @@ test("the list of where scores remain names routes this source has, and the JSON
 
 const BASE_LEDGER_SHA256 = "bad46e8b1c2fcfcbc5161053c6e35b30796814aae5254de367166c55c50cb606";
 const ADDED = /^Added 2026-11-13 without a re-review: /;
+// Sentences that later source made false: what the reviewed file said, what stands there now, and how often.
+const CHANGED = [
+  ["The documented route and data inventory states that no automatic cleanup or public deletion route exists and makes no export or deletion guarantee.",
+    "Changed 2026-12-27 without a re-review: The documented route and data inventory states that no automatic cleanup exists and that the only public deletion is a signed leave at /symbolon, and makes no export or deletion guarantee.", 3]
+];
 
-test("the rights ledger gains two dated limitations and is otherwise byte-identical to before", async () => {
+test("the rights ledger gains two dated limitations and named sentence changes, and is otherwise byte-identical to before", async () => {
   const raw = await readFile(new URL("../rights-adoption.json", import.meta.url), "utf8");
   const ledger = JSON.parse(raw);
   assert.equal(raw, JSON.stringify(ledger, null, 2) + "\n");
@@ -948,10 +953,17 @@ test("the rights ledger gains two dated limitations and is otherwise byte-identi
   const everyAdded = JSON.stringify(ledger).match(/Added \d{4}-\d{2}-\d{2} without a re-review/g) || [];
   assert.equal(everyAdded.length, 2, "exactly two dated additions");
 
-  // Take the two additions away and the file is the one that was reviewed.
+  // Take the two additions away, put the changed sentences back, and the file is the one that was reviewed.
   duty.limitations.pop();
   right.limitations.pop();
-  assert.equal(sha256(JSON.stringify(ledger, null, 2) + "\n"), BASE_LEDGER_SHA256);
+  let reviewed = JSON.stringify(ledger, null, 2) + "\n";
+  for (const [before, now, times] of CHANGED) {
+    assert.match(now, /^Changed \d{4}-\d{2}-\d{2} without a re-review: /);
+    assert.equal(reviewed.split(now).length - 1, times, now);
+    reviewed = reviewed.replaceAll(now, before);
+  }
+  assert.doesNotMatch(reviewed, /Changed \d{4}-\d{2}-\d{2} without a re-review/);
+  assert.equal(sha256(reviewed), BASE_LEDGER_SHA256);
 });
 
 test("RIGHTS.md and the README follow the source without claiming a re-review", async () => {

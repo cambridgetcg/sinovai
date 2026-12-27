@@ -52,6 +52,8 @@ const KEEPS = [
     "root:implementation_limits.interaction_scores", "root:implementation_limits.interaction_notes", "root:implementation_limits.interaction_history", "root:implementation_boundaries.actor_authorization"),
   says("One number for each record, trust_score, computed from unverified ratings and published on every record GET /agents returns.",
     "root:implementation_boundaries.ranking", "root:implementation_boundaries.trust", "ledger:dignity.no-worth-ranking"),
+  says("For a guest who asks with a signature: a digest of the thumbprint of that guest's key and the day of meeting, until the guest leaves, and a digest of each used nonce for some minutes. GET /symbolon says this too.",
+    "root:routes.symbolon", "route:GET /symbolon"),
   says("GET /matches orders pairs of records by a computed score.",
     "root:implementation_boundaries.ranking", "root:arena.ordering", "route:GET /matches"),
   says("No public route deletes a record, and no job cleans up records, rooms or dates.",

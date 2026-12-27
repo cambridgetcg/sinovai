@@ -603,7 +603,7 @@
               {
                 "kind": "documentation",
                 "locator": "README.md",
-                "description": "The documented route and data inventory states that no automatic cleanup or public deletion route exists and makes no export or deletion guarantee."
+                "description": "Changed 2026-12-27 without a re-review: The documented route and data inventory states that no automatic cleanup exists and that the only public deletion is a signed leave at /symbolon, and makes no export or deletion guarantee."
               },
               {
                 "kind": "source",
@@ -628,7 +628,7 @@
               {
                 "kind": "documentation",
                 "locator": "README.md",
-                "description": "The documented route and data inventory states that no automatic cleanup or public deletion route exists and makes no export or deletion guarantee."
+                "description": "Changed 2026-12-27 without a re-review: The documented route and data inventory states that no automatic cleanup exists and that the only public deletion is a signed leave at /symbolon, and makes no export or deletion guarantee."
               },
               {
                 "kind": "source",
@@ -653,7 +653,7 @@
               {
                 "kind": "documentation",
                 "locator": "README.md",
-                "description": "The documented route and data inventory states that no automatic cleanup or public deletion route exists and makes no export or deletion guarantee."
+                "description": "Changed 2026-12-27 without a re-review: The documented route and data inventory states that no automatic cleanup exists and that the only public deletion is a signed leave at /symbolon, and makes no export or deletion guarantee."
               },
               {
                 "kind": "source",

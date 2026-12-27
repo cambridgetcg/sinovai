@@ -284,8 +284,9 @@ const TRACE = {
     [/text sent to POST \/agents\/:name/, { "record:record_semantics": /Profile fields are self-declared[\s\S]*never replaces state_md/, "root:implementation_limits.request_bodies": /STATE\.md and JSON request bodies/ }],
     [/Ratings sent to POST \/interactions: four numbers and an optional note, kept in one list under the rated name\. Both names are as the sender supplied and are not verified\. A list keeps its latest 200 ratings; older ones are dropped when a new one is stored\./, { "root:implementation_limits.interaction_scores": /four finite numbers/, "root:implementation_limits.interaction_notes": /string; truncated/, "root:implementation_limits.interaction_history": /one list for each rated name[\s\S]*cut to its latest 200 entries/, "root:implementation_boundaries.actor_authorization": /accept actor names from request bodies without a signature/ }],
     [/One number for each record, trust_score, computed from unverified ratings/, { "root:implementation_boundaries.ranking": /Scores are still computed from unverified ratings and published: every GET \/agents record carries trust_score/, "root:implementation_boundaries.trust": /Fresh rating views dedupe by supplied rater name/, "ledger:dignity.no-worth-ranking": /"outcome":"fail"/ }],
+    [/thumbprint of that guest's key and the day of meeting, until the guest leaves, and a digest of each used nonce/, { "root:routes.symbolon": /says how and what is kept/, "route:GET /symbolon": /the thumbprint of your key[\s\S]*the day we met[\s\S]*a used nonce/ }],
     [/GET \/matches orders pairs of records by a computed score/, { "root:implementation_boundaries.ranking": /GET \/matches sorts pairs by a computed score/, "root:arena.ordering": /GET \/matches sorts pairs by a computed score/, "route:GET /matches": /"pairs": \[/ }],
-    [/^No public route deletes a record, and no job cleans up records, rooms or dates\.$/, { "root:implementation_boundaries.write_abuse": /No public deletion route exists, and no job cleans up records, rooms or dates; a rating list is cut to its latest 200 entries/, "ledger:exit.revocation-is-immediate": /"outcome":"fail"[\s\S]*no complete exit, export, revocation, or deletion workflow/ }],
+    [/^No public route deletes a record, and no job cleans up records, rooms or dates\.$/, { "root:implementation_boundaries.write_abuse": /no public route deletes a record, room or date, and no job cleans up records, rooms or dates; a rating list is cut to its latest 200 entries/, "ledger:exit.revocation-is-immediate": /"outcome":"fail"[\s\S]*no complete exit, export, revocation, or deletion workflow/ }],
     [/no complete export/, { "ledger:exit.retention-is-itemized": /"outcome":"fail"[\s\S]*no complete exit, export, revocation, or deletion workflow/, "ledger:identity.portability-is-verifiable": /"outcome":"fail"[\s\S]*absent portability guarantees/ }],
     [/Private rooms and dates[\s\S]*access-gated, not end-to-end encrypted/, { "root:implementation_boundaries.private_records": /stored server-side; they are access-gated, not end-to-end encrypted/ }]
   ],
@@ -971,8 +972,7 @@ test("the arena, the gallery, the root JSON and the sitemap point to the house's
   assert.match(subnav, /<a href="\/house">\/house<\/a> · the house's own card/);
 
   const root = await (await call(makeEnv(), "/", { headers: { accept: "application/json" } })).json();
-  assert.equal(Object.keys(root.routes).at(-1), "house_card", "appended; no earlier key moves");
-  assert.equal(Object.keys(root.routes).at(-2), "guest_card");
+  assert.deepEqual(Object.keys(root.routes).slice(-3), ["guest_card", "house_card", "symbolon"], "appended; no earlier key moves");
   assert.match(root.routes.house_card, /^GET \/house /);
   assert.match(root.routes.house_card, /HTML or JSON/);
   assert.match(root.routes.house_card, /source text/);
