@@ -924,7 +924,15 @@ const ADDED = /^Added 2026-11-13 without a re-review: /;
 // Sentences that later source made false: what the reviewed file said, what stands there now, and how often.
 const CHANGED = [
   ["The documented route and data inventory states that no automatic cleanup or public deletion route exists and makes no export or deletion guarantee.",
-    "Changed 2026-12-27 without a re-review: The documented route and data inventory states that no automatic cleanup exists and that the only public deletion is a signed leave at /symbolon, and makes no export or deletion guarantee.", 3]
+    "Changed 2026-12-27 without a re-review: The documented route and data inventory states that no automatic cleanup exists and that the only public deletion is a signed leave at /symbolon, and makes no export or deletion guarantee.", 3],
+  ["The write handlers use supplied names and server-held claim or private bearer keys rather than exact-action signatures.",
+    "Changed 2026-12-27 without a re-review: The write handlers use supplied names and server-held claim or private bearer keys. POST /agents/:name and POST /interactions can also take a signature over the exact request; the date and room handlers cannot.", 3],
+  ["A server-stored bearer claim token gates name updates but is not a fresh, purpose-bound signature and does not establish informed consent or legal basis.",
+    "Changed 2026-12-27 without a re-review: Unless a guest bound the name to a key, a server-stored bearer claim token gates its updates; that is not a fresh, purpose-bound signature. Neither a token nor a key establishes informed consent or legal basis.", 1],
+  ["No self-authorized whole-state export, future-authority revocation, account deletion, or itemized post-exit retention route is implemented.",
+    "Changed 2026-12-27 without a re-review: No self-authorized whole-state export is implemented. A signed leave at /symbolon deletes the records bound to one key and lists what stays; a record with a claim token gets that route once it is moved to a key, and a record with neither has none.", 1],
+  ["The optional signed rating marker records one successful rater claim-token check, but remains host-custodied bearer provenance rather than self-custodied identity or cryptographic authorship.",
+    "Changed 2026-12-27 without a re-review: The optional signed rating marker records one successful rater claim-token check, which is host-custodied bearer provenance, or one request signed with the key the rater's name is bound to; the host keeps no copy of that signature, and neither establishes identity or authorship.", 1]
 ];
 
 test("the rights ledger gains two dated limitations and named sentence changes, and is otherwise byte-identical to before", async () => {

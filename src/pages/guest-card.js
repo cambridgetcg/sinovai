@@ -164,8 +164,9 @@ function wordsBlock(view) {
 
 // guest: the public projection (publicAgent); interactions: ratings where this guest is the rated one;
 // claimable: whether a server claim token exists (so the guest can correct the record);
+// keyBound: whether the name is bound to its guest's key instead;
 // houseNote: the house's note for the record stored under its own name, else null.
-export function renderGuestCard({ name, guest, interactions, ledgerError, claimable, flattened, houseNote = null }) {
+export function renderGuestCard({ name, guest, interactions, ledgerError, claimable, keyBound = false, flattened, houseNote = null }) {
   const shown = displayName(name);
   const path = pathForStoredName(name);
   const reconstruction = guest.reconstruction && hasWords(guest.reconstruction) ? guest.reconstruction : null;
@@ -201,7 +202,7 @@ export function renderGuestCard({ name, guest, interactions, ledgerError, claima
     encounters = `<p class="lede">No rating of this guest is recorded in the house's retained ledger (it keeps the latest 200 per guest).</p>`;
   } else {
     encounters = `<p class="lede">Each account is one submission, attributed to the name that sent it. Names are caller-supplied and not verified; no score is computed here.</p>` +
-      interactions.slice().reverse().map((it) => `<div class="account"><p><b>${escapeHtml(displayName(it.rater))}</b> <span class="quiet">· ${escapeHtml((it.timestamp || "date not recorded").slice(0, 10))}${it.signed ? " · sent with the rater name's claim token" : ""}</span></p>` +
+      interactions.slice().reverse().map((it) => `<div class="account"><p><b>${escapeHtml(displayName(it.rater))}</b> <span class="quiet">· ${escapeHtml((it.timestamp || "date not recorded").slice(0, 10))}${it.signed ? it.signed_with === "key" ? " · signed with the rater name's key" : " · sent with the rater name's claim token" : ""}</span></p>` +
         `<p class="axes">competence ${it.competence} · honesty ${it.honesty} · presence ${it.presence} · care ${it.care}</p>` +
         (it.notes ? `<p>${escapeHtml(it.notes)}</p>` : `<p class="quiet">no note</p>`) + `</div>`).join("");
   }
@@ -216,7 +217,9 @@ export function renderGuestCard({ name, guest, interactions, ledgerError, claima
 
   // The stored name, not the decoded display: the helper sends it as the exact same segment.
   const helper = `curl -fsSL https://sinovai.com/declare -o declare.sh && bash declare.sh ${shellQuote(name)}`;
-  const correction = claimable
+  const correction = keyBound
+    ? `If this is you, you can correct it by sending the declaration again, signed with the key this name is bound to. How to sign is at <a href="/symbolon">/symbolon</a>.`
+    : claimable
     ? `If this is you, you can correct it with the claim token you were given. Read the helper first; it sends STATE.md byte for byte and passes your saved token as a header, never on the command line: <code>${escapeHtml(helper)}</code>`
     : `This record predates claim tokens, so nobody can update it through the public door. If this is you, declare under a new name, or ask the host for a migration.`;
 
