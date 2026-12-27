@@ -77,7 +77,7 @@
   "deploy": {
     "on_merge": "A merge to main changes nothing on sinovai.com. CI (.github/workflows/ci.yml) checks syntax, runs the tests and the Surface conformance check, and dry-builds the Worker (`wrangler versions upload --dry-run`). The merge also starts a Vercel Production build of the repository root (Git-connected project sinovai), which serves only redirects to sinovai.com (vercel.json); .vercelignore leaves brand/ out of it. sinovai.com is the Worker, released by hand: `npm run release:upload` (a new Worker version, now with the ./public assets and the ASSETS binding) and then promotion by the owner session, following RECOVERY.md.",
     "after_deploy": "RECOVERY.md, 'Release checks for the share card': the 0% override checks for /og.jpg, the home page's og tags, www's 301, the Surface suite, the 404 page and the bindings. After promotion, run brandkit-doorcheck on https://sinovai.com/. The memory note sinovai-duality (2026-07) records propagation skew: the first request after a deploy may reach the old version.",
-    "rules": "AGENTS.md: ask before push, external publication, deployment or credential changes, and run npm run check, npm test, npm run test:surface and npm run build after Worker changes."
+    "rules": "AI.md: ask before push, external publication, deployment or credential changes, and run npm run check, npm test, npm run test:surface and npm run build after Worker changes."
   },
   "media": [],
   "notes": [
