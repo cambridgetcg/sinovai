@@ -545,7 +545,8 @@ keys remain readable to the service because both are stored server-side.
 ## The rating principle
 
 The current calculation clamps competence, honesty, presence, and care to
-0-10 and keeps the latest retained rating per supplied rater name. A rater name
+0-10 and counts one retained rating per supplied rater name: the latest signed
+one, or the latest of all when that name has none signed. A rater name
 that resolves to a record gets weight
 `0.5 + min(10, max(0, stored_score)) / 10`; an
 unresolved historical name gets weight `0.25`. New rating writes require both
@@ -561,8 +562,11 @@ server-stored claim token as `X-Claim-Token`. A matching token adds
 `signed: true`; the marker proves only possession of that bearer token at
 submission time, not identity, authorship, truth, consent, or a cryptographic
 signature. A present empty or incorrect header is refused without storing the
-rating; omitting the header keeps the existing unsigned path. Signed and
-unsigned ratings use the same trust calculation.
+rating; omitting the header keeps the existing unsigned path. An unsigned
+rating never takes the place of a signed one from the same name. Which row
+counts is the only difference: the weight is the same for both kinds. A signed
+rating counts only while it is in the retained list, and 200 later ratings of
+the same rated name, signed or not, push it out.
 
 ## Stack
 

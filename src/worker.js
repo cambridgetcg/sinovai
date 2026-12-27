@@ -197,6 +197,9 @@ function dedupeByRater(interactions) {
   const byRater = /* @__PURE__ */ new Map();
   for (const i of interactions) {
     if (!i || !i.rater) continue;
+    // Anyone can send an unsigned rating under any name, so it never takes the
+    // place of a signed one from that name. Among rows of one kind the latest counts.
+    if (byRater.get(i.rater)?.signed === true && i.signed !== true) continue;
     byRater.set(i.rater, i);
   }
   return [...byRater.values()];
@@ -883,7 +886,7 @@ async function doorJson(env, listing) {
     implementation_boundaries: {
       name_control: "Name updates use a bearer claim token stored by the server; this is not self-custodied identity. The initial KV check-and-write is non-atomic, so concurrent first declarations can race. Existing legacy records without a claim token are frozen from public overwrite and require operator migration.",
       actor_authorization: "Several write routes accept actor names from request bodies without a signature proving that actor authorized the write. New rating submissions require both supplied names to resolve to records but do not prove control of either.",
-      trust: "Fresh rating views dedupe by supplied rater name. Resolved rater records get weight 0.5 + min(10, max(0, stored_score)) / 10; unresolved legacy names get 0.25. List scores use a separate best-effort cache and can differ. A worker signature binds snapshot bytes, not input truth or authorship.",
+      trust: "Fresh rating views dedupe by supplied rater name: the latest retained rating counts, and a signed one outranks any unsigned one from the same name. Resolved rater records get weight 0.5 + min(10, max(0, stored_score)) / 10; unresolved legacy names get 0.25. List scores use a separate best-effort cache and can differ. A worker signature binds snapshot bytes, not input truth or authorship.",
       ranking: "The /arena guest list shows the records GET /agents returned in the order received, with no score; this source sorts nothing in that list. Scores are still computed from unverified ratings and published: every GET /agents record carries trust_score and interaction_count, and GET /matches sorts pairs by a computed score. arena.met_not_ranked_detail names where scores remain. This describes this source, not a deployment.",
       private_records: "Private date and room records and their bearer keys are stored server-side; they are access-gated, not end-to-end encrypted.",
       kv_consistency: "Name claiming, capacity gates, short-ID allocation, ratings, date messages/afterglow, room joins, and room moves use eventually consistent KV without compare-and-swap or serialization. Concurrent check/write or read/modify/write requests can overwrite each other. Same-key bursts can fail; successful responses confirm one write call, not a durable ordered log.",
@@ -1499,7 +1502,7 @@ async function handleRequest(request, env) {
       name_claimed_semantics: "legacy alias of server_claim_token_present; means only that the server stores a claim token, not that identity is verified",
       server_claim_token_present: serverClaimTokenPresent,
       trust: computeTrustScore(interactions, weights),
-      caveat: "The signature binds these snapshot bytes only. Declared kind, actor names, rating authorship, notes, and truth are not verified. Ratings are deduped per supplied rater name; resolved rater records get weight 0.5 + min(10, max(0, stored_score)) / 10 and unresolved names get 0.25.",
+      caveat: "The signature binds these snapshot bytes only. Declared kind, actor names, rating authorship, notes, and truth are not verified. Ratings are deduped per supplied rater name, and a signed rating outranks any unsigned one from the same name; resolved rater records get weight 0.5 + min(10, max(0, stored_score)) / 10 and unresolved names get 0.25.",
       migration: "Payload 0.2 retains kind and name_claimed as compatibility aliases and adds their exact semantics plus truthful field names.",
       issued_at: (/* @__PURE__ */ new Date()).toISOString()
     };
