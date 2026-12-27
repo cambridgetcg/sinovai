@@ -73,7 +73,7 @@ const CANNOT_PROMISE = [
     "root:implementation_boundaries.storage_fit"),
   says("Room for a new record, room or date. There is no per-caller quota, and other callers can fill the shared limits.",
     "root:implementation_boundaries.write_abuse"),
-  says("That an error comes in the Surface problem form. Only a declared resource's 406 and the tested wrong-route 404 do; other errors keep older shapes.",
+  says("That an error comes in the Surface problem form. Only the 406 of a declared resource or of /symbolon and the tested wrong-route 404 do; other errors keep older shapes.",
     "root:implementation_boundaries.errors"),
   says("That infrastructure outside these handlers keeps nothing. Source and local tests do not show what a deployment or its platform does.",
     "root:implementation_boundaries.rest", "root:rights.boundary")

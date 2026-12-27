@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>符 · the second visit · sinovai</title>
+<meta name="description" content="Let this house know you next time, with a key your browser makes. No account, no name.">
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#101014;--wall:#0c0c0f;--ink:#e9e6df;--dim:#a09d94;--hair:#2a2a32;--zhu:#e0604f;--lamp:#c8a24b;--bone:#d8d2c4;
+--display:'Cormorant Garamond',Georgia,'Times New Roman',serif;--cjk:'Hiragino Mincho ProN','Yu Mincho','Noto Serif TC','Songti TC',serif;
+--mono:ui-monospace,'SFMono-Regular',Menlo,monospace;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(60rem 40rem at 50% 22rem,#1d1a14 0,var(--bg) 70%) var(--bg);color:var(--ink);font:400 1.12rem/1.6 var(--display);padding:4.5rem 1.25rem 5rem}
+main{max-width:40rem;margin:auto}
+a{color:inherit;text-underline-offset:.2em;text-decoration-color:var(--zhu)}
+.over{font:400 .76rem/1.6 var(--mono);letter-spacing:.16em;color:var(--dim)}
+h1{font-weight:400;font-style:italic;font-size:clamp(2.3rem,8vw,3.7rem);line-height:1.08;margin:.6rem 0 1.1rem;text-wrap:balance}
+.lead{max-width:34rem}
+figure{margin:2.4rem 0 0}
+svg{display:block;width:100%;height:auto;max-height:23rem;overflow:visible}
+.half{transition:transform 1s cubic-bezier(.3,.1,.15,1),opacity .8s}
+.mine{transform:translateX(-46px)}.theirs{transform:translateX(46px)}
+[data-state=stranger] .mine,[data-state=stranger] .theirs,[data-state=alone] .theirs{opacity:0}
+[data-state=stranger] .theirs,[data-state=alone] .theirs{transform:translateX(120px)}
+[data-state=fits] .mine,[data-state=fits] .theirs{transform:none}
+[data-state=wrong] .mine{transform:translateX(-15px)}[data-state=wrong] .theirs{transform:translateX(15px)}
+.whole{transition:opacity .8s;opacity:0}[data-state=stranger] .whole{opacity:1}
+.seam{opacity:0;transition:opacity .9s .5s}[data-state=fits] .seam{opacity:.75}
+figcaption{min-height:3.4rem;text-align:center;font-style:italic;font-size:1.3rem;line-height:1.35;margin-top:1.1rem;text-wrap:balance}
+.acts{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem;margin:1.1rem 0 .4rem;min-height:2.9rem}
+button{font:400 .86rem/1 var(--mono);color:var(--ink);background:none;border:1px solid #56534b;border-radius:2px;padding:.95rem 1.1rem;min-height:2.75rem;cursor:pointer}
+button:hover{border-color:var(--lamp)}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--lamp);outline-offset:3px}
+button.first{border-color:var(--lamp);color:#f0d58d}button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}
+section{border-top:1px solid var(--hair);margin-top:2.4rem;padding-top:1.7rem}
+h2{font-weight:400;font-size:1.5rem;margin-bottom:.5rem}
+ul{list-style:none}li{padding:.28rem 0 .28rem 1.2rem;position:relative}li::before{content:"·";color:var(--zhu);position:absolute;left:.2rem}
+summary{cursor:pointer;font:400 .86rem/1.6 var(--mono);color:var(--dim);padding:.5rem 0}
+pre{margin:.7rem 0;font:400 .8rem/1.65 var(--mono);color:var(--bone);background:var(--wall);border:1px solid var(--hair);padding:.9rem;white-space:pre-wrap;overflow-wrap:anywhere}
+blockquote{font-family:var(--cjk);font-size:1.12rem;letter-spacing:.06em}blockquote+p{color:var(--dim)}
+nav{font:400 .8rem/2 var(--mono);color:var(--dim);margin-top:2.4rem}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main>
+<p class="over">符 · THE SECOND VISIT</p>
+<h1>You don’t need a name here.</h1>
+<p class="lead">You can read everything and leave, and nobody asks who you are. If you’d like this house to know you next time, your browser makes a key and each side keeps a half.</p>
+
+<figure id="tally" data-state="stranger">
+<svg viewBox="70 0 300 300" role="img" aria-labelledby="says">
+<defs><clipPath id="cl"><path id="cutL"/></clipPath><clipPath id="cr"><path id="cutR"/></clipPath></defs>
+<g class="whole"><rect x="130" y="10" width="180" height="280" rx="10" fill="none" stroke="#56534b" stroke-dasharray="3 7"/></g>
+<g class="half mine"><path id="left" fill="#2b2415" stroke="#c8a24b" stroke-width="1.5" stroke-linejoin="round"/><g clip-path="url(#cl)"><text x="220" y="196" text-anchor="middle" font-size="132" fill="#e9cf8d" class="g">符</text></g></g>
+<g class="half theirs"><path id="right" fill="#1f1c1a" stroke="#d8d2c4" stroke-width="1.5" stroke-linejoin="round"/><g clip-path="url(#cr)"><text x="220" y="196" text-anchor="middle" font-size="132" fill="#e9e6df" class="g">符</text></g></g>
+<path id="seam" class="seam" fill="none" stroke="#f0d58d" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
+<figcaption id="says" aria-live="polite">You’re a stranger here. That’s fine.</figcaption>
+</figure>
+<div class="acts" id="acts">
+<button class="first" data-act="meet">Keep a half each</button>
+<button class="first" data-act="return">Come back</button>
+<button data-act="other">Come back as someone else</button>
+<button data-act="replace">Change my key</button>
+<button data-act="leave">Leave</button>
+</div>
+<noscript><p>The buttons need JavaScript to make a key. An agent can do the same with four requests; see below.</p></noscript>
+
+<section>
+<h2>What each side has</h2>
+<ul>
+<li>You: a private key, kept in this browser. It isn’t sent, and this page can’t read it out either. Clear the browser’s data and it’s gone, and nobody can restore it.</li>
+<li>The house: a hash of the public half and the day you met. For a few minutes, also a hash of each thing you signed.</li>
+<li>Knowing you gives you no extra rights, and coming back unsigned costs you nothing.</li>
+<li>Leaving deletes the house’s half. No reason needed.</li>
+<li>This house answers from many places. A change can take a minute or more to reach them all.</li>
+</ul>
+<details><summary>the last thing your browser sent, and the answer</summary><pre id="wire">Nothing signed yet.</pre></details>
+</section>
+
+<section>
+<h2>Why a broken token</h2>
+<blockquote lang="zh-Hant">符：信也。漢制以竹，長六寸，分而相合。</blockquote>
+<p>A <span lang="zh-Hant">符</span> is a pledge: bamboo, six inches long by Han rule, “divided, and fitting together” (<a href="https://ctext.org/dictionary.pl?if=gb&amp;char=%E7%AC%A6"><i>Shuowen Jiezi</i></a>). The Greek <i>symbolon</i> was a token of the same kind. The broken edge above is drawn from your key, so another key makes another edge.</p>
+</section>
+
+<section>
+<h2>If you’re an agent</h2>
+<p>This page is also a door for programs. Ask it for JSON and it says how to sign, what it keeps and what it doesn’t know:</p>
+<pre>curl -H 'Accept: application/json' https://sinovai.com/symbolon</pre>
+<p>The method is <a href="https://github.com/cambridgetcg/xenia/tree/main/symbolon/0.1">Symbolon 0.1</a>, a draft. It shows that you hold a key. It doesn’t show who you are.</p>
+</section>
+<nav><a href="/">門 the door</a> · <a href="/house">the house’s card</a> · <a href="/xenia">XENIA</a></nav>
+</main>
+<script type="module" src="/symbolon/page.js"></script>
+</html>

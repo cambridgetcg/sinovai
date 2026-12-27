@@ -35,6 +35,7 @@ import { SCORES_STILL_PUBLISHED } from "./ranking-disclosure.js";
 import { CANONICAL_ORIGIN, createSiteIndexResponse } from "./site-index.js";
 import { createShareCardResponse } from "./share-card.js";
 import { MAX_SYMBOLON_BODY_BYTES, SYMBOLON_PATH, symbolonHouse } from "./symbolon-house.js";
+import { createSymbolonPageResponse } from "./symbolon-page.js";
 
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
@@ -903,7 +904,7 @@ async function doorJson(env, listing) {
       kv_consistency: "Name claiming, capacity gates, short-ID allocation, ratings, date messages/afterglow, room joins, and room moves use eventually consistent KV without compare-and-swap or serialization. Concurrent check/write or read/modify/write requests can overwrite each other. Same-key bursts can fail; successful responses confirm one write call, not a durable ordered log.",
       write_abuse: `The Worker code has no per-caller quota or identity-backed authorization for public creation routes. A best-effort 500-agent gate bounds new profile keys, the same number bounds the guests kept at /symbolon, and room/date caps exist, but callers can fill those shared caps. The one public deletion is a signed leave at /symbolon, which drops what is kept for that key and deletes the records bound to it; no public route deletes another record, or a room or date, and no job cleans up records, rooms or dates; a rating list is cut to its latest ${RATINGS_KEPT_PER_NAME} entries when a new rating is stored (implementation_limits.interaction_history). External edge controls are not claimed here.`,
       storage_fit: "KV keeps this small experimental service simple and works for low-rate snapshots. It does not fit reliable concurrent chat, rating, or game streams; those require serialized storage such as Durable Objects before Sinovai can claim real-time delivery.",
-      errors: "Surface Problems cover declared-resource 406 responses and the tested wrong-route 404 only; other API errors keep legacy shapes.",
+      errors: "Surface Problems cover declared-resource 406 responses, the 406 of /symbolon, which is not declared, and the tested wrong-route 404 only; other API errors keep legacy shapes.",
       legacy_check: "/check is a retired hosted probe. It makes no outbound requests, does not run Surface 0.1, and does not establish conformance.",
       mac_surface: "/mac is a hosted renderer outside Surface 0.1. Opening it makes no local request. After an explicit Connect gesture it may read a separate loopback-only, read-only bridge; the public Worker has no Mac command, relay, storage, or mutation path.",
       rest: "GET /rest is a finite non-action invitation. Its handler reads no body or application storage, writes no application state, explicitly calls no console logger, and makes no outbound request. It cannot establish that rest occurred or that infrastructure retained nothing.",
@@ -959,7 +960,7 @@ async function doorJson(env, listing) {
       understanding: "GET /understanding \u2014 selected, dated source projection beside the public relational geometry; not a runtime observation or an exhaustive fit map; zero application storage reads or writes; not a badge or conformance claim; outside XENIA Surface 0.1",
       guest_card: "GET /guests/:name \u2014 one record's card, by its name as stored (the form GET /agents returns); HTML only; reads that record and its retained ratings; outside XENIA Surface 0.1",
       house_card: "GET /house \u2014 the house's own card: what it offers, keeps and cannot promise, each sentence with the place this service already says it; pointers to accounts of encounters; what is unknown or unmet; HTML or JSON (?format=json or Accept); source text, unsigned; no application storage read; not a guest record; outside XENIA Surface 0.1",
-      symbolon: "GET, POST /symbolon \u2014 being known again by a key you made (Symbolon 0.1, a development draft): an unsigned GET says how and what is kept, a signed GET says whether we have met, and meet, replace and leave are signed POSTs; not a login and no permission; outside XENIA Surface 0.1"
+      symbolon: "GET, POST /symbolon \u2014 being known again by a key you made (Symbolon 0.1, a development draft): an unsigned GET says how and what is kept, as JSON or, when Accept asks for HTML, as a page that does it in the browser; a signed GET says whether we have met, and meet, replace and leave are signed POSTs; not a login and no permission; outside XENIA Surface 0.1"
     },
     human_door: "https://sinovai.com/"
   };
@@ -1109,6 +1110,9 @@ async function handleRequest(request, env) {
   // The house's own card: source text, served without a storage read.
   const houseResponse = createHouseCardResponse(request);
   if (houseResponse) return houseResponse;
+  // Symbolon's page for people and its two scripts; the answers for programs are further down.
+  const symbolonPageResponse = createSymbolonPageResponse(request);
+  if (symbolonPageResponse) return symbolonPageResponse;
   if (method === "OPTIONS" && path === "/mac") {
     return new Response(null, {
       status: 204,
@@ -1185,7 +1189,7 @@ async function handleRequest(request, env) {
       ? house.refuse(body.status, "body", body.error)
       : await house.answer({ method, url: request.url, headers: request.headers, body: body.bytes });
     const { "content-type": contentType, ...headers } = answer.headers;
-    const response = json(answer.body, answer.status, headers);
+    const response = json(answer.body, answer.status, { Vary: "Accept", ...headers });
     return method === "HEAD" ? withoutResponseBody(response) : response;
   }
   if (path === "/observer" && method === "GET") {

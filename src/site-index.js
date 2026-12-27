@@ -26,6 +26,7 @@ export const SITEMAP_PATHS = Object.freeze([
   "/understanding",
   "/xenia",
   "/rest",
+  "/symbolon",
   "/mac"
 ]);
 

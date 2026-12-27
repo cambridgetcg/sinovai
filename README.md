@@ -595,8 +595,8 @@ the same rated name, signed or not, push it out.
 apex URL with `<link rel="canonical">`, in the clean form the Worker serves
 (`/arena`, never `/arena/` or `/arena.html`). The `/rest` HTML carries its
 canonical as an HTTP `Link` header instead, because that page's contract keeps
-`<link>` elements and absolute URLs out of its body. Missing pages name no
-canonical.
+`<link>` elements and absolute URLs out of its body. `/symbolon` sends it the
+same way. Missing pages name no canonical.
 
 The workers.dev and preview hosts serve the same bytes, so their copies point
 to the apex too. The workers.dev host is not redirected and stays a working API
@@ -625,7 +625,10 @@ GET  /.well-known/xenia-rights.json
                            — draft Covenant adoption and per-duty gap ledger
 GET  /rest                — finite non-action JSON/HTML representation
 GET  /symbolon            — unsigned: how to be known again by your own key, and
-                            what is kept; signed: whether we have met
+                            what is kept, as JSON or as a page (Accept, or
+                            ?format=json); signed: whether we have met, as JSON
+GET  /symbolon/page.js    — the page's script
+GET  /symbolon/symbolon.js — the page's copy of src/symbolon/symbolon.mjs
 POST /symbolon            — signed {"act":"meet"}, {"act":"replace"} or
                             {"act":"leave"}; at most 500 guests are kept
 GET  /understanding       — read-only reference-to-practice gap map; no badge,
@@ -724,6 +727,21 @@ house's side.
   are not capped; each goes by itself.
 - **A lost or stolen key** can't be mended here. Whoever holds the key can
   replace it, leave with it, and update or release the names bound to it.
+
+### The page
+
+A browser that asks for HTML gets a page at the same address. It makes a key
+that the browser won't hand out, even to the page, and signs with an exact copy
+of the file this house checks with. JSON is the answer when `Accept` is missing
+or `*/*`, for `?format=json`, and for every signed request. An `Accept` that
+takes neither gets a `406` in the Surface Problem form. `/symbolon` is still not
+a declared Surface resource.
+
+The sources are [`src/pages/symbolon/`](src/pages/symbolon/) and
+`src/symbolon/symbolon.mjs`. After changing one, run
+`node tools/sync-symbolon.mjs`; `npm test` fails while the served copy differs.
+The page signs for `https://sinovai.com` on every host, so its buttons work in
+`npm run dev`, on a preview and on workers.dev too.
 
 ### A name opened by your own key
 

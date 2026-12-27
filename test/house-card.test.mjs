@@ -295,7 +295,7 @@ const TRACE = {
     [/two writes made at the same time are both kept/, { "root:implementation_boundaries.kv_consistency": /without compare-and-swap or serialization\. Concurrent check\/write or read\/modify\/write requests can overwrite each other/ }],
     [/Ordered or real-time delivery/, { "root:implementation_boundaries.storage_fit": /does not fit reliable concurrent chat, rating, or game streams/ }],
     [/no per-caller quota/, { "root:implementation_boundaries.write_abuse": /no per-caller quota[\s\S]*callers can fill those shared caps/ }],
-    [/Surface problem form/, { "root:implementation_boundaries.errors": /other API errors keep legacy shapes/ }],
+    [/Surface problem form\. Only the 406 of a declared resource or of \/symbolon/, { "root:implementation_boundaries.errors": /the 406 of \/symbolon, which is not declared[\s\S]*other API errors keep legacy shapes/ }],
     [/infrastructure outside these handlers keeps nothing/, { "root:implementation_boundaries.rest": /cannot establish that rest occurred or that infrastructure retained nothing/, "root:rights.boundary": /not deployment or whole-service proof/ }]
   ]
 };

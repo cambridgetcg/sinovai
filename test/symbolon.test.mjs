@@ -45,6 +45,7 @@ test("an unsigned GET is readable by everyone, on any host, and writes nothing",
     assert.equal(headers.get("access-control-allow-origin"), "*");
     assert.equal(headers.get("content-type"), "application/json");
     assert.equal(headers.get("cache-control"), "no-store");
+    assert.equal(headers.get("vary"), "Accept");
     assert.equal(body.kind, "offer");
     assert.equal(body.needed_for_reading, false);
     assert.equal(body.house, HOUSE, "the house's own name, whatever host was asked");

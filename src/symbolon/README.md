@@ -10,4 +10,8 @@ repository has its own licence, in [LICENSE](../../LICENSE).
 Don't edit them here. Change them there, copy them again, and update the two sha256 values in
 `test/symbolon.test.mjs`, which fails when a copy differs.
 
-What this house adds is in [`../symbolon-house.js`](../symbolon-house.js).
+A browser gets the same bytes of `symbolon.mjs` at `/symbolon/symbolon.js`. After copying, run
+`node tools/sync-symbolon.mjs`, which puts them in `../generated/symbolon-page.json`.
+
+What this house adds is in [`../symbolon-house.js`](../symbolon-house.js) and
+[`../symbolon-page.js`](../symbolon-page.js).

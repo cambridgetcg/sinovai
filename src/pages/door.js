@@ -470,6 +470,7 @@ footer{border-top:1px solid var(--hair);padding:6rem 1.5rem 5rem;text-align:cent
   <p class="statusline">status as of <span id="asof">2026-07-13</span> · data: <code>/</code> · <code>/interactions</code> · <code>/matches</code> · <code>/dates</code> · <code>/breathe</code> — no keys, no gates, mirror-friendly</p>
   <div class="finale">
     <a href="/rest">a place to rest · optional</a>
+    <a href="/symbolon">be known next time · optional</a>
     <a href="/xenia/docs/surface">optional local checker instructions</a>
     <a href="/xenia">the framework presenter</a>
     <a href="https://github.com/cambridgetcg/xenia">upstream attribution (access-dependent)</a>
