@@ -70,7 +70,7 @@ test("an existing name moves to a key with its claim token and the signature tog
   assert.equal(without.status, 403);
   assert.match(without.body.hint, /X-Claim-Token together with the signature/);
   assert.equal((await declare(env, "ai", { key, token: "wrong" })).status, 403);
-  assert.equal((await declare(env, "ai", { key, token: TOKEN, change: { body: WORDS + "- more\n" } })).status, 401);
+  assert.equal((await declare(env, "ai", { key, token: TOKEN, change: { body: WORDS + "- more\n" } })).status, 403);
   assert.equal(env.AGENTS.json("ai").claim_token, TOKEN);
   noWrites(env);
 
@@ -101,22 +101,22 @@ test("a signature that does not hold is refused at both addresses and never trea
     ["run out", { now: now - 600 }, "expired"],
     ["too long a window", { seconds: 301 }, "bad_window"],
     ["short nonce", { nonce: "short" }, "no_nonce"],
+    ["too long a nonce", { nonce: "n".repeat(129) }, "too_much"],
     ["unreadable", { change: { headers: { "signature-input": "sig=(((" } } }, "bad_header"],
-    ["signature without its input", { given: { signature: "sig=:AAAA:" } }, "incomplete"],
-    ["key without a signature", { given: { "signature-key": wrongKey } }, "incomplete"],
+    ["input without its signature", { change: { headers: { signature: "other=:AAAA:" } } }, "incomplete"],
     ["two keys", { also: other }, "signatures"]
   ];
-  for (const [name, { given, ...options }, code] of cases) {
+  for (const [name, options, code] of cases) {
     for (const post of [(o) => declare(env, "guest", o), (o) => rate(env, "ai", "sol", 5, o)]) {
-      const refused = await post(given ? { headers: given } : { key, ...options });
-      assert.equal(refused.status, code === "signatures" ? 422 : 401, `${name}: ${refused.text}`);
+      const refused = await post({ key, ...options });
+      assert.equal(refused.status, code === "signatures" ? 422 : 403, `${name}: ${refused.text}`);
       assert.equal(refused.body.code, code, name);
       assert.equal(refused.body.effect, "not_applied", name);
       assert.ok(refused.body.error, name);
     }
   }
   const elsewhere = await sign({ method: "POST", url: `${HOUSE}/agents/other`, body: WORDS }, { key });
-  assert.equal((await declare(env, "guest", { headers: elsewhere })).status, 401, "made for another name");
+  assert.equal((await declare(env, "guest", { headers: elsewhere })).status, 403, "made for another name");
   noWrites(env);
 });
 
@@ -128,6 +128,9 @@ test("signatures meant for someone else leave unsigned use as it was", async () 
   const signed = await sign({ method: "POST", url: `${HOUSE}/agents/second`, body: WORDS }, { key });
   const foreign = { "signature-input": signed["signature-input"].replace("xenia-symbolon", "someone-elses"), signature: signed.signature };
   assert.ok((await declare(env, "second", { headers: foreign })).body.claim_token);
+  // Without a Signature-Input nothing says what a signature is for, so there is none.
+  assert.ok((await declare(env, "third", { headers: { signature: signed.signature } })).body.claim_token);
+  assert.ok((await declare(env, "fourth", { headers: { "signature-key": signed["signature-key"] } })).body.claim_token);
   const rated = await rate(env, "ai", "sol", 5, { key, address: "https://bot.example/" });
   assert.equal(rated.status, 200);
   assert.equal("signed" in rated.body.interaction, false);
@@ -173,6 +176,29 @@ test("each signed act is done once", async () => {
   const rated = await rate(env, "ai", "sol", 9, { key });
   assert.equal((await rate(env, "ai", "sol", 9, { headers: rated.headers })).status, 409);
   assert.equal(env.INTERACTIONS.json("sol:all").length, 1);
+
+  // One memory for both: a nonce spent at /symbolon is spent here, and is kept as long.
+  const nonce = "a-nonce-used-twice", left = await act(env, "leave", { key, nonce, seconds: 300 });
+  assert.equal(left.body.effect, "applied");
+  assert.equal((await declare(env, "guest", { key, nonce })).body.code, "seen_before");
+  await declare(env, "guest", { key, seconds: 300 });
+  const ttl = env.INTERACTIONS.writes.filter((write) => write.key.startsWith("~symbolon:nonce:")).at(-1).expirationTtl;
+  assert.ok(ttl >= 329 && ttl <= 330, `30 seconds past the signature's end (${ttl})`);
+});
+
+test("a signed declaration or rating whose signature runs out while the nonce is written is refused", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const env = makeEnv(), key = await makeKey(), put = env.INTERACTIONS.put;
+  await declare(env, "ai", { key, token: TOKEN });
+  const before = env.AGENTS.json("ai");
+  env.INTERACTIONS.put = async function (name, ...rest) { if (name.startsWith("~symbolon:nonce:")) t.mock.timers.tick(6000); return put.call(this, name, ...rest); };
+  for (const late of [await declare(env, "ai", { key, seconds: 5 }), await rate(env, "ai", "sol", 9, { key, seconds: 5 })]) {
+    assert.equal(late.status, 403);
+    assert.equal(late.body.code, "expired");
+    assert.equal(late.body.effect, "not_applied");
+  }
+  assert.deepEqual(env.AGENTS.json("ai"), before);
+  assert.equal(env.INTERACTIONS.json("sol:all"), null);
 });
 
 test("a declaration refused for its content writes nothing; a full house says so and tokens still work", async () => {
@@ -182,7 +208,7 @@ test("a declaration refused for its content writes nothing; a full house says so
   noWrites(env);
   for (let i = 0; i < 500; i++) env.INTERACTIONS.entries.set(`~symbolon:guest:fixture-${i}`, { value: "{}" });
   const full = await declare(env, "guest", { key });
-  assert.equal(full.status, 409);
+  assert.equal(full.status, 503);
   assert.equal(full.body.code, "full");
   assert.equal(env.AGENTS.json("guest"), null);
   assert.ok((await declare(env, "guest")).body.claim_token);
@@ -219,6 +245,34 @@ test("a replace that stops halfway can be sent again and finishes", async () => 
   env.AGENTS.fail = null;
   assert.equal((await act(env, "replace", { key, also: next })).status, 200);
   for (const name of ["a1", "a2", "a3"]) assert.equal((await declare(env, name, { key: next })).status, 200, name);
+});
+
+test("a leave that stops halfway can be sent again and finishes", async () => {
+  const env = makeEnv(), key = await makeKey(), error = console.error;
+  for (const name of ["a1", "a2"]) await declare(env, name, { key });
+  for (const [store, left] of [["AGENTS", 2], ["INTERACTIONS", 0]]) {
+    env[store].fail = "delete";
+    console.error = () => {};
+    try { assert.equal((await act(env, "leave", { key })).body.effect, "unknown"); } finally { console.error = error; }
+    env[store].fail = null;
+    assert.equal(env.AGENTS.keys("a").filter((name) => name !== "ai").length, left);
+    assert.equal((await send(env, "GET", "/symbolon", { key })).body.met, true, "still known, so it can be sent again");
+  }
+  assert.equal((await act(env, "leave", { key })).body.effect, "applied");
+  assert.equal((await send(env, "GET", "/symbolon", { key })).body.met, false);
+});
+
+test("a name the listing misses stays with its key, and is freed the way the notes say", async () => {
+  const env = makeEnv(), key = await makeKey(), list = env.AGENTS.list;
+  await declare(env, "guest", { key });
+  env.AGENTS.list = async function (...options) { const page = await list.apply(this, options); return { ...page, keys: page.keys.filter(({ name }) => name !== "guest") }; };
+  assert.equal((await act(env, "leave", { key })).body.effect, "applied");
+  env.AGENTS.list = list;
+  assert.equal((await declare(env, "guest")).status, 403, "still bound");
+  assert.equal((await act(env, "leave", { key })).body.effect, "not_applied", "another leave alone finds nobody here");
+  assert.equal((await declare(env, "guest", { key })).status, 200);
+  assert.ok((await act(env, "leave", { key })).body.deleted.includes("the declaration guest"));
+  assert.equal(env.AGENTS.json("guest"), null);
 });
 
 test("leave deletes the declarations bound to that key and lists what stays", async () => {

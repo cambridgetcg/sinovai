@@ -14,6 +14,7 @@ const NONCE = "~symbolon:nonce:";
 
 const makeEnv = () => ({ AGENTS: makeKv(), INTERACTIONS: makeKv(), SITE_TITLE: "sinovai fixture" });
 const makeKey = async () => (await newKey()).privateJwk;
+const quietly = async (run) => { const error = console.error; console.error = () => {}; try { return await run(); } finally { console.error = error; } };
 const fetchWorker = (env, url, init) => worker.fetch(new Request(url, init), env, {});
 
 // Signs for the house's own address and sends to `to`, which is the same unless a test says otherwise.
@@ -28,8 +29,8 @@ async function send(env, { act, key, to = DOOR, signFor = DOOR, headers, ...opti
 test("the two Symbolon files are exact copies, and their README names where they come from", async () => {
   const read = (name) => readFile(new URL(`../src/symbolon/${name}`, import.meta.url));
   const sha256 = async (name) => createHash("sha256").update(await read(name)).digest("hex");
-  assert.equal(await sha256("symbolon.mjs"), "4808443b8cd7d5cc1e0c905021a8cd351861cc3975a4d11e56f842efb5374e43");
-  assert.equal(await sha256("keeping.mjs"), "82de541510d515e064667412bce13790eb774ab97486032d4aafc98d4187050e");
+  assert.equal(await sha256("symbolon.mjs"), "38286f327f29f6a9dda65e3c6051d0c7c411ed256e183aec7e43ef3f208c8879");
+  assert.equal(await sha256("keeping.mjs"), "21e074f629c33b206b806305eecfd56c4ce144d86f627d084b019c5d39233f27");
   const readme = String(await read("README.md"));
   assert.match(readme, /github\.com\/cambridgetcg\/xenia/);
   assert.match(readme, /Mozilla Public License 2\.0/);
@@ -44,15 +45,15 @@ test("an unsigned GET is readable by everyone, on any host, and writes nothing",
     assert.equal(headers.get("access-control-allow-origin"), "*");
     assert.equal(headers.get("content-type"), "application/json");
     assert.equal(headers.get("cache-control"), "no-store");
-    assert.match(headers.get("vary"), /Signature-Input/);
     assert.equal(body.kind, "offer");
     assert.equal(body.needed_for_reading, false);
     assert.equal(body.house, HOUSE, "the house's own name, whatever host was asked");
     assert.equal(body.address, DOOR);
     assert.deepEqual(body.accepts, ["key"]);
     const notes = body.notes.join(" ");
-    assert.match(notes, /"used once" is best effort/);
-    assert.match(notes, /at least 60 seconds, the shortest time KV takes/);
+    assert.match(notes, /"once" is best effort/);
+    assert.match(notes, /stops halfway can be sent again/);
+    assert.ok(body.keeps.some(({ what, until }) => /each act you signed/.test(what) && until === "six minutes at most"));
     assert.match(notes, /At most 500 guests/);
   }
   const head = await fetchWorker(env, DOOR, { method: "HEAD" });
@@ -95,7 +96,7 @@ test("meet, return and leave; signing alone writes nothing", async () => {
 test("a signature counts only for this house's own address, whichever host receives it", async () => {
   const env = makeEnv(), key = await makeKey(), mirror = "https://sinovai.example.workers.dev/symbolon";
   const elsewhere = await send(env, { key, act: "meet", to: mirror, signFor: mirror });
-  assert.equal(elsewhere.status, 401);
+  assert.equal(elsewhere.status, 403);
   assert.equal(elsewhere.body.code, "not_yours");
   assert.equal(elsewhere.body.effect, "not_applied");
   assert.deepEqual(env.INTERACTIONS.writes, []);
@@ -103,20 +104,47 @@ test("a signature counts only for this house's own address, whichever host recei
 });
 
 test("the same act sent again is refused, and its nonce is kept only as a digest with an expiry", async () => {
-  const env = makeEnv(), key = await makeKey(), nonce = "a-nonce-of-the-guests-own-" + "n".repeat(600);
-  const first = await send(env, { key, act: "meet", nonce, seconds: 5 });
+  const env = makeEnv(), key = await makeKey(), nonce = "a-nonce-of-the-guests-own-" + "n".repeat(102);
+  const first = await send(env, { key, act: "meet", nonce, seconds: 10 });
   assert.equal(first.status, 201);
-  const again = await send(env, { act: "meet", headers: first.signed });
-  assert.equal(again.status, 409);
-  assert.equal(again.body.code, "seen_before");
+  assert.equal((await send(env, { act: "meet", headers: first.signed })).body.effect, "not_applied", "we had already met");
   const kept = env.INTERACTIONS.writes.filter((write) => write.key.startsWith(NONCE));
   assert.equal(kept.length, 1);
   assert.match(kept[0].key, /^~symbolon:nonce:[0-9a-f]{64}$/);
   assert.equal(kept[0].expirationTtl, 60, "KV takes no shorter expiry");
   const long = await send(env, { key, act: "leave", seconds: 300 });
   assert.equal(long.status, 200);
+  const again = await send(env, { act: "meet", headers: first.signed });
+  assert.equal(again.status, 409, "a captured meet doesn't bring a guest back who left");
+  assert.equal(again.body.code, "seen_before");
   const ttl = env.INTERACTIONS.writes.filter((write) => write.key.startsWith(NONCE)).at(-1).expirationTtl;
-  assert.ok(ttl >= 299 && ttl <= 300, `kept while the signature lives (${ttl})`);
+  assert.ok(ttl >= 329 && ttl <= 330, `kept while the signature lives and 30 seconds more (${ttl})`);
+  await send(env, { key, act: "meet", seconds: 300, now: Date.now() / 1000 + 29 });
+  const longest = env.INTERACTIONS.writes.filter((write) => write.key.startsWith(NONCE)).at(-1).expirationTtl;
+  assert.ok(longest > 350 && longest <= 360, `six minutes at most, as the offer says (${longest})`);
+});
+
+test("the page stays readable whatever signature arrives, and says why one can't be used", async () => {
+  const env = makeEnv(), key = await makeKey(), now = Date.now() / 1000;
+  await send(env, { key, act: "meet" });
+  const good = await sign({ method: "GET", url: DOOR }, { key }), { body } = await send(env);
+  for (const [name, headers, code] of [
+    ["unreadable", { ...good, "signature-input": "sig=(((" }, "bad_header"],
+    ["run out", await sign({ method: "GET", url: DOOR }, { key, now: now - 600 }), "expired"],
+    ["for another house", await sign({ method: "GET", url: "https://elsewhere.example/symbolon" }, { key }), "not_yours"],
+    ["made for a post", await sign({ method: "POST", url: DOOR }, { key }), "not_yours"],
+    ["Web Bot Auth", await sign({ method: "GET", url: DOOR }, { key, address: "https://bot.example/" }), "address_not_accepted"],
+    ["signed twice", await sign({ method: "GET", url: DOOR }, { key, also: await makeKey() }), "too_loose"]
+  ]) {
+    const read = await send(env, { headers });
+    assert.equal(read.status, 200, name);
+    assert.equal(read.body.signature.used, false, name);
+    assert.equal(read.body.signature.code, code, name);
+    const { signature, ...offer } = read.body;
+    assert.deepEqual(offer, body, `${name}: the same page`);
+  }
+  for (const headers of [{ signature: good.signature }, { "signature-key": good["signature-key"] }, { ...good, "signature-input": good["signature-input"].replace("xenia-symbolon", "someone-elses") }])
+    assert.deepEqual((await send(env, { headers })).body, body, "nothing here is meant for a house like this: a stranger");
 });
 
 test("replace moves the record to the new key in one write", async () => {
@@ -130,12 +158,67 @@ test("replace moves the record to the new key in one write", async () => {
   assert.deepEqual(env.INTERACTIONS.keys(GUEST).map((name) => env.INTERACTIONS.json(name)), [before]);
 });
 
+test("a new key that already stands for a guest is taken, even one met on the same day, and nothing changes", async () => {
+  const env = makeEnv(), one = await makeKey(), other = await makeKey();
+  await send(env, { key: one, act: "meet" });
+  await send(env, { key: other, act: "meet" });
+  const before = env.INTERACTIONS.keys(GUEST);
+  const refused = await send(env, { key: one, also: other, act: "replace" });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.code, "taken");
+  assert.deepEqual(env.INTERACTIONS.keys(GUEST), before);
+  assert.equal((await send(env, { key: await makeKey(), also: await makeKey(), act: "replace" })).status, 404);
+});
+
+test("a replace that stops before its last step can be sent again; after six minutes the old key can still leave", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const env = makeEnv(), old = await makeKey(), next = await makeKey();
+  const stop = async () => {
+    env.INTERACTIONS.fail = "delete";
+    const stopped = await quietly(() => send(env, { key: old, also: next, act: "replace" }));
+    env.INTERACTIONS.fail = null;
+    assert.equal(stopped.status, 503);
+    assert.equal(stopped.body.effect, "unknown");
+    for (const key of [old, next]) assert.equal((await send(env, { key })).body.met, true, "both are known for now");
+  };
+  await send(env, { key: old, act: "meet" });
+  await stop();
+  const again = await send(env, { key: old, also: next, act: "replace" });
+  assert.equal(again.status, 200);
+  assert.equal(again.body.effect, "applied");
+  assert.equal((await send(env, { key: old })).body.met, false);
+  assert.equal((await send(env, { key: next })).body.met, true);
+  assert.equal(env.INTERACTIONS.keys(GUEST).length, 1);
+
+  await send(env, { key: next, act: "leave" });
+  t.mock.timers.tick(361_000);
+  assert.deepEqual(env.INTERACTIONS.keys(), [], "nothing is kept after a leave and six minutes");
+  await send(env, { key: old, act: "meet" });
+  await stop();
+  t.mock.timers.tick(361_000);
+  assert.equal((await send(env, { key: old, also: next, act: "replace" })).body.code, "taken");
+  assert.equal((await send(env, { key: old, act: "leave" })).body.effect, "applied");
+  assert.equal((await send(env, { key: next })).body.met, true);
+  assert.equal(env.INTERACTIONS.keys(GUEST).length, 1);
+});
+
+test("an act whose signature runs out while the store is slow is not done", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const env = makeEnv(), key = await makeKey(), put = env.INTERACTIONS.put;
+  env.INTERACTIONS.put = async function (name, ...rest) { if (name.startsWith(NONCE)) t.mock.timers.tick(6000); return put.call(this, name, ...rest); };
+  const late = await send(env, { key, act: "meet", seconds: 5 });
+  assert.equal(late.status, 403);
+  assert.equal(late.body.code, "expired");
+  assert.equal(late.body.effect, "not_applied");
+  assert.deepEqual(env.INTERACTIONS.keys(GUEST), []);
+});
+
 test("a full house refuses a new key, still lets a known one change or leave, and stays readable", async () => {
   const env = makeEnv(), known = await makeKey(), next = await makeKey();
   await send(env, { key: known, act: "meet" });
   for (let i = 0; i < 499; i++) env.INTERACTIONS.entries.set(`${GUEST}fixture-${i}`, { value: "{}" });
   const refused = await send(env, { key: await makeKey(), act: "meet" });
-  assert.equal(refused.status, 409);
+  assert.equal(refused.status, 503);
   assert.equal(refused.body.kind, "refusal");
   assert.equal(refused.body.code, "full");
   assert.equal(refused.body.effect, "not_applied");
@@ -164,7 +247,7 @@ test("an agent that signs everything with Web Bot Auth can still read; an act ne
   assert.equal(read.status, 200);
   assert.equal(read.body.kind, "offer");
   const act = await send(env, { key, address, act: "meet" });
-  assert.equal(act.status, 401);
+  assert.equal(act.status, 403);
   assert.equal(act.body.code, "address_not_accepted");
   assert.deepEqual(env.INTERACTIONS.writes, []);
 });

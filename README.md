@@ -704,18 +704,24 @@ copies of the draft; [`src/symbolon-house.js`](src/symbolon-house.js) is this
 house's side.
 
 - **Signatures** are made for `https://sinovai.com`, whichever host receives
-  them. Only the key form is read. A request that carries nothing but a Web Bot
-  Auth signature is answered as unsigned on `GET` and refused on `POST`.
+  them. Only the key form is read. `GET` stays readable whatever signature
+  arrives: one that can't be used is named in the answer. An act without a
+  signature that holds is refused with `403`.
 - **What is kept**, in the `INTERACTIONS` namespace under `~symbolon:`: the
-  day of meeting and a random number of the house's own, under a digest of the
-  key's thumbprint, until the guest leaves; and a digest of each used nonce,
-  until its signature runs out and for at least 60 seconds.
-- **"Used once" is best effort.** KV is eventually consistent, and checking a
-  nonce and storing it are two steps. The same signed act sent twice at one
-  moment, or to two locations, can be done twice.
+  day of meeting, under a digest of the key's thumbprint, until the guest
+  leaves; and for six minutes at most a digest of each act the guest signed,
+  with one more for a `replace`, so that it can be finished if it stops.
+- **"Once" is best effort.** KV is eventually consistent, and can't do two things
+  as one step. The same signed act sent twice at one moment, or to two
+  locations, can be done twice, and two acts that cross can both be done.
+- **An act that stops halfway** can be sent again, signed anew, and goes on from
+  there. `replace` moves the names first, then writes the new key's line, then
+  deletes the old one. If only that last step is missing, sending it again works
+  for six minutes; after that the new key already stands, and a `leave` signed by
+  the old key removes the old line.
 - **The cap** is 500 guests, the same number as agent records, and is best
-  effort too. Anyone can fill it, and only leaving makes room. Used nonces are
-  not capped; each goes by itself in under six minutes.
+  effort too. Anyone can fill it, and only leaving makes room. Digests of acts
+  are not capped; each goes by itself.
 - **A lost or stolen key** can't be mended here. Whoever holds the key can
   replace it, leave with it, and update or release the names bound to it.
 
@@ -733,9 +739,10 @@ for it.
   token opens nothing.
 - **A rating** signed with the key of the rater's name is stored with
   `signed: true` and `signed_with: "key"`.
-- **A signature that doesn't hold is refused**, never treated as unsigned. A Web
-  Bot Auth signature, or one made for another purpose, is left alone. Each
-  signed act uses its nonce once, as far as KV allows.
+- **A signature that doesn't hold is refused** with `403`, never treated as
+  unsigned. A Web Bot Auth signature, or one made for another purpose, is left
+  alone. Each signed act uses its nonce once, as far as KV allows, and the time
+  is checked again after that.
 - **`replace`** at `/symbolon` carries the bound names to the new key.
 - **`leave`** deletes the declarations bound to the key. Ratings others gave,
   ratings the guest gave, rooms and dates stay, and the answer lists them. The

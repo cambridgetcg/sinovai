@@ -1091,7 +1091,7 @@ function houseFor(env) {
 __name(houseFor, "houseFor");
 // A refused signature, in the shape /symbolon uses and with the error field these routes have.
 function signatureRefusal({ status, headers, body }) {
-  const boundary = status === 401 ? { boundary: "A signature that does not hold is refused; the request is not treated as unsigned." } : {};
+  const boundary = status === 403 ? { boundary: "A signature that does not hold is refused; the request is not treated as unsigned." } : {};
   return json({ error: body.detail, ...boundary, ...body }, status, headers);
 }
 __name(signatureRefusal, "signatureRefusal");
@@ -1415,7 +1415,7 @@ async function handleRequest(request, env) {
     const provided = request.headers.get("X-Claim-Token") || "";
     const house = houseFor(env);
     let bodyResult = null, signer = null;
-    if (house.signed(request.headers)) {
+    if (request.headers.has("signature-input")) {
       bodyResult = await readLimitedText(request);
       if (bodyResult.error) return json({ error: bodyResult.error }, bodyResult.status || 400);
       const signature = await house.signer({ method, url: request.url, headers: request.headers, body: bodyResult.bytes });
@@ -1600,12 +1600,8 @@ async function handleRequest(request, env) {
     if (parsedBody.error) return json({ error: parsedBody.error }, parsedBody.status || 400);
     const body = parsedBody.value;
     const house = houseFor(env);
-    let signer = null;
-    if (house.signed(request.headers)) {
-      const signature = await house.signer({ method, url: request.url, headers: request.headers, body: parsedBody.bytes });
-      if (signature.refusal) return signatureRefusal(signature.refusal);
-      signer = signature.signer;
-    }
+    const { signer, refusal: signatureProblem } = await house.signer({ method, url: request.url, headers: request.headers, body: parsedBody.bytes });
+    if (signatureProblem) return signatureRefusal(signatureProblem);
     const { rater, rated, competence, honesty, presence, care, notes } = body;
     const raterError = storedNameError(rater);
     const ratedError = storedNameError(rated);
