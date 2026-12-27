@@ -72,4 +72,4 @@ A merge to main changes nothing on sinovai.com. CI checks, tests and dry-builds,
 builds the repository root, which serves only redirects to sinovai.com (`vercel.json`; `.vercelignore` leaves this
 folder out). A release uploads a Worker version (`npm run release:upload`, which now uploads `public/` too), and the
 owner session promotes it following `RECOVERY.md`. Its section "Release checks for the share card" lists what to check
-at the 0% override. AGENTS.md asks before any push, publication or deployment.
+at the 0% override. AI.md asks before any push, publication or deployment.
