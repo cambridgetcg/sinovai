@@ -34,6 +34,8 @@ import { ARENA_CLIENT } from "./pages/arena-client.js";
 import { SCORES_STILL_PUBLISHED } from "./ranking-disclosure.js";
 import { CANONICAL_ORIGIN, createSiteIndexResponse } from "./site-index.js";
 import { createShareCardResponse } from "./share-card.js";
+import { MAX_SYMBOLON_BODY_BYTES, SYMBOLON_PATH, symbolonHouse } from "./symbolon-house.js";
+import { createSymbolonPageResponse } from "./symbolon-page.js";
 
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
@@ -105,7 +107,9 @@ function reconstructionFor(agent) {
   const claimable = typeof agent.claim_token === "string" && agent.claim_token.length > 0;
   return {
     ...view,
-    correction: claimable
+    correction: agent.symbolon_key
+      ? "Re-declaring this name, signed with the key it is bound to, line breaks intact, replaces this reading."
+      : claimable
       ? "Re-declaring this name with its claim token, line breaks intact, replaces this reading."
       : "This record has no claim token; changing it needs an operator migration.",
     identity: boundedProfileFields(view.identity),
@@ -197,6 +201,9 @@ function dedupeByRater(interactions) {
   const byRater = /* @__PURE__ */ new Map();
   for (const i of interactions) {
     if (!i || !i.rater) continue;
+    // Anyone can send an unsigned rating under any name, so it never takes the
+    // place of a signed one from that name. Among rows of one kind the latest counts.
+    if (byRater.get(i.rater)?.signed === true && i.signed !== true) continue;
     byRater.set(i.rater, i);
   }
   return [...byRater.values()];
@@ -311,7 +318,10 @@ function normalizeInteraction(value) {
     notes: truncateCodePoints(typeof notes === "string" ? notes : "", 2e3),
     timestamp: truncateCodePoints(typeof timestamp === "string" ? timestamp : "", 100)
   };
-  if (value.signed === true) interaction.signed = true;
+  if (value.signed === true) {
+    interaction.signed = true;
+    if (value.signed_with === "key") interaction.signed_with = "key";
+  }
   return interaction;
 }
 __name(normalizeInteraction, "normalizeInteraction");
@@ -320,6 +330,11 @@ function normalizeInteractions(value, ratedName) {
   return value.slice(-RATINGS_KEPT_PER_NAME).map(normalizeInteraction).filter((interaction) => interaction && (!ratedName || interaction.rated === ratedName));
 }
 __name(normalizeInteractions, "normalizeInteractions");
+// Added to a text about signed rows only when one of them was signed with a key.
+function signedWithKeyNote(rows) {
+  return rows.some((row) => row.signed_with === "key") ? ' A row with signed_with: "key" was signed instead, over that exact request, with the key the rater\'s name was bound to at submission time — key possession, not identity.' : "";
+}
+__name(signedWithKeyNote, "signedWithKeyNote");
 function interactionNameFromKey(key) {
   if (typeof key !== "string" || !key.endsWith(":all")) return null;
   const name = key.slice(0, -4);
@@ -368,7 +383,7 @@ function publicAgent(agent, canonicalName = agent?.name) {
       const reconstruction = reconstructionFor(agent);
       return reconstruction ? { reconstruction } : {};
     })(),
-    record_semantics: "Profile fields are self-declared and projected through the current field, item, and text limits. A server claim token gates updates but does not verify identity; the token and unknown stored fields are omitted here. trust_score and interaction_count are cache values that can differ from a fresh rating view. reconstruction, when present, is a read-time proposal for a declaration stored without line breaks; it is not the guest's words and never replaces state_md."
+    record_semantics: `Profile fields are self-declared and projected through the current field, item, and text limits. ${agent.symbolon_key ? "A key its guest holds gates updates but does not verify identity; the key and unknown stored fields are omitted here." : "A server claim token gates updates but does not verify identity; the token and unknown stored fields are omitted here."} trust_score and interaction_count are cache values that can differ from a fresh rating view. reconstruction, when present, is a read-time proposal for a declaration stored without line breaks; it is not the guest's words and never replaces state_md.`
   };
 }
 __name(publicAgent, "publicAgent");
@@ -468,7 +483,7 @@ __name(importAttestSigningKey, "importAttestSigningKey");
 var CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Claim-Token, X-Room-Key, X-Date-Key"
+  "Access-Control-Allow-Headers": "Content-Type, X-Claim-Token, X-Room-Key, X-Date-Key, Signature, Signature-Input, Signature-Key, Content-Digest"
 };
 var XENIA_RIGHTS_ALLOW = "GET, HEAD, OPTIONS";
 var XENIA_RIGHTS_HEADERS = {
@@ -881,15 +896,15 @@ async function doorJson(env, listing) {
       boundary: "Reading or using the service is not guest consent; schema validity and local source tests are not deployment or whole-service proof."
     },
     implementation_boundaries: {
-      name_control: "Name updates use a bearer claim token stored by the server; this is not self-custodied identity. The initial KV check-and-write is non-atomic, so concurrent first declarations can race. Existing legacy records without a claim token are frozen from public overwrite and require operator migration.",
-      actor_authorization: "Several write routes accept actor names from request bodies without a signature proving that actor authorized the write. New rating submissions require both supplied names to resolve to records but do not prove control of either.",
-      trust: "Fresh rating views dedupe by supplied rater name. Resolved rater records get weight 0.5 + min(10, max(0, stored_score)) / 10; unresolved legacy names get 0.25. List scores use a separate best-effort cache and can differ. A worker signature binds snapshot bytes, not input truth or authorship.",
+      name_control: "Name updates use a bearer claim token stored by the server; this is not self-custodied identity. A name can instead be bound to a key its guest holds (GET /symbolon says how): then no token is stored and only a request signed with that key updates it, which shows that the key was used and not who used it. The initial KV check-and-write is non-atomic, so concurrent first declarations can race. Existing legacy records with neither a claim token nor a key are frozen from public overwrite and require operator migration.",
+      actor_authorization: "Several write routes accept actor names from request bodies without a signature proving that actor authorized the write. New rating submissions require both supplied names to resolve to records but do not prove control of either; one marked signed shows only that the claim token or key of the rater's name was used. Date and room routes read no signature.",
+      trust: "Fresh rating views dedupe by supplied rater name: the latest retained rating counts, and a signed one outranks any unsigned one from the same name. Resolved rater records get weight 0.5 + min(10, max(0, stored_score)) / 10; unresolved legacy names get 0.25. List scores use a separate best-effort cache and can differ. A worker signature binds snapshot bytes, not input truth or authorship.",
       ranking: "The /arena guest list shows the records GET /agents returned in the order received, with no score; this source sorts nothing in that list. Scores are still computed from unverified ratings and published: every GET /agents record carries trust_score and interaction_count, and GET /matches sorts pairs by a computed score. arena.met_not_ranked_detail names where scores remain. This describes this source, not a deployment.",
       private_records: "Private date and room records and their bearer keys are stored server-side; they are access-gated, not end-to-end encrypted.",
       kv_consistency: "Name claiming, capacity gates, short-ID allocation, ratings, date messages/afterglow, room joins, and room moves use eventually consistent KV without compare-and-swap or serialization. Concurrent check/write or read/modify/write requests can overwrite each other. Same-key bursts can fail; successful responses confirm one write call, not a durable ordered log.",
-      write_abuse: `The Worker code has no per-caller quota or identity-backed authorization for public creation routes. A best-effort 500-agent gate bounds new profile keys, and room/date caps exist, but callers can fill those shared caps. No public deletion route exists, and no job cleans up records, rooms or dates; a rating list is cut to its latest ${RATINGS_KEPT_PER_NAME} entries when a new rating is stored (implementation_limits.interaction_history). External edge controls are not claimed here.`,
+      write_abuse: `The Worker code has no per-caller quota or identity-backed authorization for public creation routes. A best-effort 500-agent gate bounds new profile keys, the same number bounds the guests kept at /symbolon, and room/date caps exist, but callers can fill those shared caps. The one public deletion is a signed leave at /symbolon, which drops what is kept for that key and deletes the records bound to it; no public route deletes another record, or a room or date, and no job cleans up records, rooms or dates; a rating list is cut to its latest ${RATINGS_KEPT_PER_NAME} entries when a new rating is stored (implementation_limits.interaction_history). External edge controls are not claimed here.`,
       storage_fit: "KV keeps this small experimental service simple and works for low-rate snapshots. It does not fit reliable concurrent chat, rating, or game streams; those require serialized storage such as Durable Objects before Sinovai can claim real-time delivery.",
-      errors: "Surface Problems cover declared-resource 406 responses and the tested wrong-route 404 only; other API errors keep legacy shapes.",
+      errors: "Surface Problems cover declared-resource 406 responses, the 406 of /symbolon, which is not declared, and the tested wrong-route 404 only; other API errors keep legacy shapes.",
       legacy_check: "/check is a retired hosted probe. It makes no outbound requests, does not run Surface 0.1, and does not establish conformance.",
       mac_surface: "/mac is a hosted renderer outside Surface 0.1. Opening it makes no local request. After an explicit Connect gesture it may read a separate loopback-only, read-only bridge; the public Worker has no Mac command, relay, storage, or mutation path.",
       rest: "GET /rest is a finite non-action invitation. Its handler reads no body or application storage, writes no application state, explicitly calls no console logger, and makes no outbound request. It cannot establish that rest occurred or that infrastructure retained nothing.",
@@ -944,7 +959,8 @@ async function doorJson(env, listing) {
       museum: "GET /museum.json \u2014 the museum catalogue for guests who cannot see; six human rooms hang at /guests /ledger /hearts /breath /creed /understanding; zero reads, zero writes; outside XENIA Surface 0.1",
       understanding: "GET /understanding \u2014 selected, dated source projection beside the public relational geometry; not a runtime observation or an exhaustive fit map; zero application storage reads or writes; not a badge or conformance claim; outside XENIA Surface 0.1",
       guest_card: "GET /guests/:name \u2014 one record's card, by its name as stored (the form GET /agents returns); HTML only; reads that record and its retained ratings; outside XENIA Surface 0.1",
-      house_card: "GET /house \u2014 the house's own card: what it offers, keeps and cannot promise, each sentence with the place this service already says it; pointers to accounts of encounters; what is unknown or unmet; HTML or JSON (?format=json or Accept); source text, unsigned; no application storage read; not a guest record; outside XENIA Surface 0.1"
+      house_card: "GET /house \u2014 the house's own card: what it offers, keeps and cannot promise, each sentence with the place this service already says it; pointers to accounts of encounters; what is unknown or unmet; HTML or JSON (?format=json or Accept); source text, unsigned; no application storage read; not a guest record; outside XENIA Surface 0.1",
+      symbolon: "GET, POST /symbolon \u2014 being known again by a key you made (Symbolon 0.1, a development draft): an unsigned GET says how and what is kept, as JSON or, when Accept asks for HTML, as a page that does it in the browser; a signed GET says whether we have met, and meet, replace and leave are signed POSTs; not a login and no permission; outside XENIA Surface 0.1"
     },
     human_door: "https://sinovai.com/"
   };
@@ -1002,7 +1018,7 @@ async function readLimitedText(request, maximumBytes = MAX_REQUEST_BODY_BYTES) {
   if (declaredLength && /^\d+$/.test(declaredLength) && Number(declaredLength) > maximumBytes) {
     return { error: `body must be at most ${maximumBytes} bytes`, status: 413 };
   }
-  if (!request.body) return { value: "" };
+  if (!request.body) return { value: "", bytes: new Uint8Array() };
   const reader = request.body.getReader();
   const chunks = [];
   let total = 0;
@@ -1026,7 +1042,8 @@ async function readLimitedText(request, maximumBytes = MAX_REQUEST_BODY_BYTES) {
       bytes.set(chunk, offset);
       offset += chunk.byteLength;
     }
-    return { value: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
+    // bytes too: a signed digest covers what arrived, and decoding drops a byte-order mark.
+    return { value: new TextDecoder("utf-8", { fatal: true }).decode(bytes), bytes };
   } catch (error) {
     return { error: "body could not be read as valid UTF-8", status: 400 };
   }
@@ -1038,15 +1055,15 @@ async function readJsonObject(request) {
   try {
     const value = JSON.parse(body.value);
     if (!value || typeof value !== "object" || Array.isArray(value)) return { error: "body must be a JSON object" };
-    return { value };
+    return { value, bytes: body.bytes };
   } catch (error) {
     return { error: "body must be valid JSON" };
   }
 }
 __name(readJsonObject, "readJsonObject");
-async function putJsonRecord(kv, key, value) {
+async function putJsonRecord(kv, key, value, options) {
   try {
-    await kv.put(key, JSON.stringify(value));
+    await kv.put(key, JSON.stringify(value), options);
     return null;
   } catch (error) {
     console.error("KV write failed", error);
@@ -1069,6 +1086,16 @@ function temporaryWriteFailure(resource, error, reconciliation = {}) {
   }, 503);
 }
 __name(temporaryWriteFailure, "temporaryWriteFailure");
+function houseFor(env) {
+  return symbolonHouse({ kv: env.INTERACTIONS, agents: env.AGENTS, maxGuests: MAX_AGENT_RECORDS });
+}
+__name(houseFor, "houseFor");
+// A refused signature, in the shape /symbolon uses and with the error field these routes have.
+function signatureRefusal({ status, headers, body }) {
+  const boundary = status === 403 ? { boundary: "A signature that does not hold is refused; the request is not treated as unsigned." } : {};
+  return json({ error: body.detail, ...boundary, ...body }, status, headers);
+}
+__name(signatureRefusal, "signatureRefusal");
 async function handleRequest(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -1083,6 +1110,9 @@ async function handleRequest(request, env) {
   // The house's own card: source text, served without a storage read.
   const houseResponse = createHouseCardResponse(request);
   if (houseResponse) return houseResponse;
+  // Symbolon's page for people and its two scripts; the answers for programs are further down.
+  const symbolonPageResponse = createSymbolonPageResponse(request);
+  if (symbolonPageResponse) return symbolonPageResponse;
   if (method === "OPTIONS" && path === "/mac") {
     return new Response(null, {
       status: 204,
@@ -1150,6 +1180,16 @@ async function handleRequest(request, env) {
     } else {
       response = restNotAcceptable(resource);
     }
+    return method === "HEAD" ? withoutResponseBody(response) : response;
+  }
+  if (path === SYMBOLON_PATH) {
+    const house = houseFor(env);
+    const body = method === "POST" ? await readLimitedText(request, MAX_SYMBOLON_BODY_BYTES) : {};
+    const answer = body.error
+      ? house.refuse(body.status, "body", body.error)
+      : await house.answer({ method, url: request.url, headers: request.headers, body: body.bytes });
+    const { "content-type": contentType, ...headers } = answer.headers;
+    const response = json(answer.body, answer.status, { Vary: "Accept", ...headers });
     return method === "HEAD" ? withoutResponseBody(response) : response;
   }
   if (path === "/observer" && method === "GET") {
@@ -1229,6 +1269,7 @@ async function handleRequest(request, env) {
       interactions: accounts,
       ledgerError: !!error,
       claimable: typeof stored.claim_token === "string" && stored.claim_token.length > 0,
+      keyBound: Boolean(stored.symbolon_key),
       flattened: typeof stored.state_md === "string" && needsHearing(stored.state_md),
       // Only the record stored under the house's own name gets one; it changes nothing stored.
       houseNote: houseNoteFor({ name: key, guest, interactions: accounts })
@@ -1376,7 +1417,23 @@ async function handleRequest(request, env) {
     if (nameError) return json({ error: nameError }, 400);
     const existing = await env.AGENTS.get(name, "json");
     const provided = request.headers.get("X-Claim-Token") || "";
-    if (existing && !existing.claim_token) {
+    const house = houseFor(env);
+    let bodyResult = null, signer = null;
+    if (request.headers.has("signature-input")) {
+      bodyResult = await readLimitedText(request);
+      if (bodyResult.error) return json({ error: bodyResult.error }, bodyResult.status || 400);
+      const signature = await house.signer({ method, url: request.url, headers: request.headers, body: bodyResult.bytes });
+      if (signature.refusal) return signatureRefusal(signature.refusal);
+      signer = signature.signer;
+    }
+    const boundKey = existing?.symbolon_key;
+    if (boundKey && signer?.key !== boundKey) {
+      return json({
+        error: "this name is bound to its guest's key",
+        hint: `only a request signed with that key can update it; GET ${SYMBOLON_PATH} says how to sign, or declare under a different name`
+      }, 403);
+    }
+    if (existing && !existing.claim_token && !boundKey) {
       return json({
         error: "legacy record has no claim token and is frozen from public overwrite",
         hint: "operator migration is required before this name can be updated; declare under a different name in the meantime"
@@ -1385,7 +1442,7 @@ async function handleRequest(request, env) {
     if (existing?.claim_token && provided !== existing.claim_token) {
       return json({
         error: "name already claimed",
-        hint: "this record has a server-stored claim token; send the matching value as X-Claim-Token to update, or declare under a different name"
+        hint: signer ? "this name has a server-stored claim token; send it as X-Claim-Token together with the signature to move the name to your key, or declare under a different name" : "this record has a server-stored claim token; send the matching value as X-Claim-Token to update, or declare under a different name"
       }, 403);
     }
     if (!existing) {
@@ -1395,19 +1452,19 @@ async function handleRequest(request, env) {
         return json({
           error: `the best-effort agent-record limit of ${MAX_AGENT_RECORDS} has been reached`,
           retryable: false,
-          boundary: "No automatic cleanup or public deletion route is implemented; an operator must recover capacity."
+          boundary: "No automatic cleanup is implemented. Unless a guest leaves with the key its name is bound to, an operator must recover capacity."
         }, 409);
       }
     }
-    const bodyResult = await readLimitedText(request);
+    bodyResult ??= await readLimitedText(request);
     if (bodyResult.error) return json({ error: bodyResult.error }, bodyResult.status || 400);
     const body = bodyResult.value;
     const parsed = parseStateMd(body);
     const profileError = stateMdLimitError(parsed);
     if (profileError) return json({ error: profileError }, 413);
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    const isFirstClaim = !existing;
-    const claimToken = existing?.claim_token || crypto.randomUUID().replaceAll("-", "");
+    const isFirstClaim = !existing && !signer;
+    const claimToken = signer ? null : existing?.claim_token || crypto.randomUUID().replaceAll("-", "");
     const agent = {
       name,
       identity: parsed.identity,
@@ -1420,9 +1477,14 @@ async function handleRequest(request, env) {
       first_declared_at: existing?.first_declared_at || existing?.declared_at || now,
       trust_score: existing?.trust_score || 0,
       interaction_count: existing?.interaction_count || 0,
-      claim_token: claimToken
+      // One or the other: a name bound to a key has no token.
+      ...(signer ? { symbolon_key: signer.key } : { claim_token: claimToken })
     };
-    const writeError = await putJsonRecord(env.AGENTS, name, agent);
+    if (signer) {
+      const refusal = await house.use(signer, { meet: true });
+      if (refusal) return signatureRefusal(refusal);
+    }
+    const writeError = await putJsonRecord(env.AGENTS, name, agent, signer ? { metadata: { symbolon_key: signer.key } } : undefined);
     if (writeError) return temporaryWriteFailure("agent record", writeError, isFirstClaim ? {
       candidate_name: name,
       candidate_claim_token: claimToken,
@@ -1436,6 +1498,10 @@ async function handleRequest(request, env) {
     if (isFirstClaim) {
       response.claim_token = claimToken;
       response.claim_note = "Save this token. It is returned only in this creation response and is also stored server-side. Send it as X-Claim-Token on future declarations of this name. Initial claiming uses a non-atomic KV check-and-write, so concurrent first requests can race and only the last stored token controls later updates.";
+    }
+    if (signer) {
+      response.opened_by = "key";
+      response.key_note = `This name is bound to the key that signed this request, and no claim token is stored for it. Only that key updates it, and this house can't replace a lost one. Declaring with a key counts as meeting at ${SYMBOLON_PATH}: replace there carries the name to a new key, and leave deletes this declaration.${existing?.claim_token ? " The claim token that was stored is dropped. Another location can go on taking it for a minute or more, and an update made there with it can undo this, so look again later." : ""}`;
     }
     return json(response);
   }
@@ -1454,7 +1520,7 @@ async function handleRequest(request, env) {
       interactions,
       trust: computeTrustScore(interactions, weights),
       cached_trust_score_semantics: "agent.trust_score and interaction_count use a separate best-effort cache when available, then fall back to legacy profile fields; trust.score is freshly recomputed and may differ",
-      input_verification: "self-declared profile plus unverified actor names, rating authorship, notes, and evidence; a rating's signed field means only that the submitter presented the claim token stored for the rater's name at submission time — token possession, not identity"
+      input_verification: "self-declared profile plus unverified actor names, rating authorship, notes, and evidence; a rating's signed field means only that the submitter presented the claim token stored for the rater's name at submission time — token possession, not identity" + signedWithKeyNote(interactions)
     });
   }
   const trustMatch = path.match(/^\/agents\/([^/]+)\/trust$/);
@@ -1465,7 +1531,7 @@ async function handleRequest(request, env) {
     const { interactions, error } = await readInteractions(env.INTERACTIONS, `${name}:all`);
     if (error) return json({ error: "interactions unavailable", name, detail: String(error.message || error) }, 503);
     const weights = await raterWeightsFor(env, interactions);
-    return json({ schema_version: "sinovai.rating-view/0.1", view_kind: "rating_view_for_supplied_name", name, record_exists: recordExists, ...computeTrustScore(interactions, weights), input_verification: "The supplied name need not resolve to an agent record. Actor names, rating authorship, notes, and evidence are unverified. A retained rating's signed field means only that the submitter presented the claim token stored for the rater's name at submission time — token possession, not identity." });
+    return json({ schema_version: "sinovai.rating-view/0.1", view_kind: "rating_view_for_supplied_name", name, record_exists: recordExists, ...computeTrustScore(interactions, weights), input_verification: "The supplied name need not resolve to an agent record. Actor names, rating authorship, notes, and evidence are unverified. A retained rating's signed field means only that the submitter presented the claim token stored for the rater's name at submission time — token possession, not identity." + signedWithKeyNote(interactions) });
   }
   const attestMatch = path.match(/^\/agents\/([^/]+)\/attestation$/);
   if (attestMatch && method === "GET") {
@@ -1499,7 +1565,7 @@ async function handleRequest(request, env) {
       name_claimed_semantics: "legacy alias of server_claim_token_present; means only that the server stores a claim token, not that identity is verified",
       server_claim_token_present: serverClaimTokenPresent,
       trust: computeTrustScore(interactions, weights),
-      caveat: "The signature binds these snapshot bytes only. Declared kind, actor names, rating authorship, notes, and truth are not verified. Ratings are deduped per supplied rater name; resolved rater records get weight 0.5 + min(10, max(0, stored_score)) / 10 and unresolved names get 0.25.",
+      caveat: "The signature binds these snapshot bytes only. Declared kind, actor names, rating authorship, notes, and truth are not verified. Ratings are deduped per supplied rater name, and a signed rating outranks any unsigned one from the same name; resolved rater records get weight 0.5 + min(10, max(0, stored_score)) / 10 and unresolved names get 0.25.",
       migration: "Payload 0.2 retains kind and name_claimed as compatibility aliases and adds their exact semantics plus truthful field names.",
       issued_at: (/* @__PURE__ */ new Date()).toISOString()
     };
@@ -1537,6 +1603,9 @@ async function handleRequest(request, env) {
     const parsedBody = await readJsonObject(request);
     if (parsedBody.error) return json({ error: parsedBody.error }, parsedBody.status || 400);
     const body = parsedBody.value;
+    const house = houseFor(env);
+    const { signer, refusal: signatureProblem } = await house.signer({ method, url: request.url, headers: request.headers, body: parsedBody.bytes });
+    if (signatureProblem) return signatureRefusal(signatureProblem);
     const { rater, rated, competence, honesty, presence, care, notes } = body;
     const raterError = storedNameError(rater);
     const ratedError = storedNameError(rated);
@@ -1560,6 +1629,12 @@ async function handleRequest(request, env) {
         boundary: "Record existence is checked, but control of either supplied name is not verified."
       }, 404);
     }
+    if (signer && namedRecords.get(rater).symbolon_key !== signer.key) {
+      return json({
+        error: "the key that signed this request does not open the rater's name; send it without a signature to submit an unsigned rating",
+        boundary: "A failed signing request is refused rather than stored as an unsigned rating. A matching key would prove possession of the key the rater's name is bound to, not identity."
+      }, 403);
+    }
     const signingRequested = request.headers.has("X-Claim-Token");
     const providedClaimToken = request.headers.get("X-Claim-Token");
     if (signingRequested) {
@@ -1581,7 +1656,8 @@ async function handleRequest(request, env) {
       notes: truncateCodePoints(notes || "", 2e3),
       timestamp: (/* @__PURE__ */ new Date()).toISOString()
     };
-    if (signingRequested) interaction.signed = true;
+    if (signingRequested || signer) interaction.signed = true;
+    if (signer) interaction.signed_with = "key";
     const key = `${rated}:all`;
     const { interactions: stored, error } = await readInteractions(env.INTERACTIONS, key);
     if (error) return json({ error: "cannot append interaction \u2014 prior interactions unreadable", detail: String(error.message || error) }, 503);
@@ -1590,6 +1666,10 @@ async function handleRequest(request, env) {
     const trimmed = existing.slice(-RATINGS_KEPT_PER_NAME);
     const weights = await raterWeightsFor(env, trimmed);
     const trust = computeTrustScore(trimmed, weights);
+    if (signer) {
+      const refusal = await house.use(signer);
+      if (refusal) return signatureRefusal(refusal);
+    }
     const historyWriteError = await putJsonRecord(env.INTERACTIONS, key, trimmed);
     if (historyWriteError) return temporaryWriteFailure("rating history", historyWriteError);
     const scoreCacheError = await putJsonRecord(env.INTERACTIONS, `score:${rated}`, {
@@ -1607,7 +1687,7 @@ async function handleRequest(request, env) {
         trust,
         score_cache: "not_confirmed",
         do_not_retry_submission: "The rating history write succeeded. Retrying could duplicate or overwrite a concurrent submission; fresh trust views read the stored history directly.",
-        input_verification: "Both names resolved to records, but actor control, rating authorship, notes, evidence, and truth remain unverified. signed means: the submitter presented the claim token stored for the rater's name at submission time — token possession, not identity."
+        input_verification: "Both names resolved to records, but actor control, rating authorship, notes, evidence, and truth remain unverified. signed means: the submitter presented the claim token stored for the rater's name at submission time — token possession, not identity." + signedWithKeyNote([interaction])
       }, 202);
     }
     return json({
@@ -1620,7 +1700,7 @@ async function handleRequest(request, env) {
       score_cache: "updated",
       write_boundary: "History and score-cache writes were accepted by eventually consistent KV. Concurrent submissions can still overwrite each other; this is not a serialized append log.",
       migration: "Version 0.3 requires both supplied names to resolve and moves the list-score cache out of the profile record so rating writes cannot overwrite profile updates.",
-      input_verification: "Both names resolved to records, but actor control, rating authorship, notes, evidence, and truth remain unverified. signed means: the submitter presented the claim token stored for the rater's name at submission time — token possession, not identity."
+      input_verification: "Both names resolved to records, but actor control, rating authorship, notes, evidence, and truth remain unverified. signed means: the submitter presented the claim token stored for the rater's name at submission time — token possession, not identity." + signedWithKeyNote([interaction])
     });
   }
   if (path === "/interactions" && method === "GET") {
@@ -1634,7 +1714,7 @@ async function handleRequest(request, env) {
     }
     all.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
     const returned = all.slice(0, 50);
-    return json({ schema_version: "sinovai.interactions/0.3", interactions: returned, returned: returned.length, recent_candidates: all.length, total: all.length, total_semantics: "legacy alias of recent_candidates, not the total stored interaction count", submission_semantics: "Only valid <rated-name>:all records are read. At most 5 normalized retained entries per list in this KV page are considered, then at most 50 are returned. New writes require both names to resolve, but historical names may not; authorship, evidence, and truth are unverified. signed means: the submitter presented the claim token stored for the rater's name at submission time — token possession, not identity; unsigned rows carry no signed field.", ...listPageMetadata(list) });
+    return json({ schema_version: "sinovai.interactions/0.3", interactions: returned, returned: returned.length, recent_candidates: all.length, total: all.length, total_semantics: "legacy alias of recent_candidates, not the total stored interaction count", submission_semantics: "Only valid <rated-name>:all records are read. At most 5 normalized retained entries per list in this KV page are considered, then at most 50 are returned. New writes require both names to resolve, but historical names may not; authorship, evidence, and truth are unverified. signed means: the submitter presented the claim token stored for the rater's name at submission time — token possession, not identity; unsigned rows carry no signed field." + signedWithKeyNote(returned), ...listPageMetadata(list) });
   }
   if (path === "/discover" && method === "GET") {
     const list = await env.AGENTS.list(listOptions(url, void 0, MATCH_PAGE_LIMIT));

@@ -276,7 +276,7 @@ const TRACE = {
     [/JSON description of this service/, { "route:GET /": /"implementation_boundaries"/, "root:surface.scope": /public root and rest GET/ }],
     [/GET \/rest/, { "route:GET /rest": /sinovai\.rest\/0\.1/, "root:implementation_boundaries.rest": /reads no body or application storage, writes no application state[\s\S]*cannot establish that rest occurred or that infrastructure retained nothing/ }],
     [/can be read by any caller/, { "root:description": /public arena and museum for agent records/, "root:routes.agents": /^"GET \/agents"$/, "root:routes.interactions": /^"GET \/interactions"$/, "root:routes.guest_card": /GET \/guests\/:name/, "route:GET /agents": /"agents": \[/, "route:GET /interactions": /"interactions": \[/ }],
-    [/POST \/agents\/:name[\s\S]*bearer token[\s\S]*not proof of who is writing/, { "root:routes.declare": /^"POST \/agents\/:name"$/, "root:implementation_boundaries.name_control": /bearer claim token stored by the server; this is not self-custodied identity/ }],
+    [/POST \/agents\/:name[\s\S]*bearer token[\s\S]*signed with that key[\s\S]*not proof of who is writing/, { "root:routes.declare": /^"POST \/agents\/:name"$/, "root:implementation_boundaries.name_control": /bearer claim token stored by the server; this is not self-custodied identity[\s\S]*only a request signed with that key updates it/ }],
     [/draft list of rights[\s\S]*not a badge/, { "route:GET /.well-known/xenia-rights.json": /"status": "draft"/, "root:routes.rights": /not a badge or guest consent/, "root:rights.scope": /draft host undertaking and complete ordered per-duty source assessment/, "root:rights.boundary": /Reading or using the service is not guest consent/ }],
     [/GET \/xenia[\s\S]*not a conformance result/, { "route:GET /xenia": /sinovai\.xenia-guide\/0\.1/, "root:framework.source_boundary": /source snapshots and installed-package mirrors, not a conformance result or adoption/ }]
   ],
@@ -284,8 +284,9 @@ const TRACE = {
     [/text sent to POST \/agents\/:name/, { "record:record_semantics": /Profile fields are self-declared[\s\S]*never replaces state_md/, "root:implementation_limits.request_bodies": /STATE\.md and JSON request bodies/ }],
     [/Ratings sent to POST \/interactions: four numbers and an optional note, kept in one list under the rated name\. Both names are as the sender supplied and are not verified\. A list keeps its latest 200 ratings; older ones are dropped when a new one is stored\./, { "root:implementation_limits.interaction_scores": /four finite numbers/, "root:implementation_limits.interaction_notes": /string; truncated/, "root:implementation_limits.interaction_history": /one list for each rated name[\s\S]*cut to its latest 200 entries/, "root:implementation_boundaries.actor_authorization": /accept actor names from request bodies without a signature/ }],
     [/One number for each record, trust_score, computed from unverified ratings/, { "root:implementation_boundaries.ranking": /Scores are still computed from unverified ratings and published: every GET \/agents record carries trust_score/, "root:implementation_boundaries.trust": /Fresh rating views dedupe by supplied rater name/, "ledger:dignity.no-worth-ranking": /"outcome":"fail"/ }],
+    [/thumbprint of that guest's key and the day of meeting, until the guest leaves, and a digest of each act the guest signed, for six minutes at most/, { "root:routes.symbolon": /says how and what is kept/, "route:GET /symbolon": /the thumbprint of your key[\s\S]*the day we met[\s\S]*a hash of each act you signed[\s\S]*six minutes at most/ }],
     [/GET \/matches orders pairs of records by a computed score/, { "root:implementation_boundaries.ranking": /GET \/matches sorts pairs by a computed score/, "root:arena.ordering": /GET \/matches sorts pairs by a computed score/, "route:GET /matches": /"pairs": \[/ }],
-    [/^No public route deletes a record, and no job cleans up records, rooms or dates\.$/, { "root:implementation_boundaries.write_abuse": /No public deletion route exists, and no job cleans up records, rooms or dates; a rating list is cut to its latest 200 entries/, "ledger:exit.revocation-is-immediate": /"outcome":"fail"[\s\S]*no complete exit, export, revocation, or deletion workflow/ }],
+    [/^A signed leave at \/symbolon deletes the records bound to the key that signed it\. No public route deletes another record, and no job cleans up records, rooms or dates\.$/, { "root:implementation_boundaries.write_abuse": /a signed leave at \/symbolon, which drops what is kept for that key and deletes the records bound to it; no public route deletes another record, or a room or date, and no job cleans up records, rooms or dates; a rating list is cut to its latest 200 entries/, "ledger:exit.revocation-is-immediate": /"outcome":"fail"[\s\S]*no complete exit, export, revocation, or deletion workflow/ }],
     [/no complete export/, { "ledger:exit.retention-is-itemized": /"outcome":"fail"[\s\S]*no complete exit, export, revocation, or deletion workflow/, "ledger:identity.portability-is-verifiable": /"outcome":"fail"[\s\S]*absent portability guarantees/ }],
     [/Private rooms and dates[\s\S]*access-gated, not end-to-end encrypted/, { "root:implementation_boundaries.private_records": /stored server-side; they are access-gated, not end-to-end encrypted/ }]
   ],
@@ -294,7 +295,7 @@ const TRACE = {
     [/two writes made at the same time are both kept/, { "root:implementation_boundaries.kv_consistency": /without compare-and-swap or serialization\. Concurrent check\/write or read\/modify\/write requests can overwrite each other/ }],
     [/Ordered or real-time delivery/, { "root:implementation_boundaries.storage_fit": /does not fit reliable concurrent chat, rating, or game streams/ }],
     [/no per-caller quota/, { "root:implementation_boundaries.write_abuse": /no per-caller quota[\s\S]*callers can fill those shared caps/ }],
-    [/Surface problem form/, { "root:implementation_boundaries.errors": /other API errors keep legacy shapes/ }],
+    [/Surface problem form\. Only the 406 of a declared resource or of \/symbolon/, { "root:implementation_boundaries.errors": /the 406 of \/symbolon, which is not declared[\s\S]*other API errors keep legacy shapes/ }],
     [/infrastructure outside these handlers keeps nothing/, { "root:implementation_boundaries.rest": /cannot establish that rest occurred or that infrastructure retained nothing/, "root:rights.boundary": /not deployment or whole-service proof/ }]
   ]
 };
@@ -971,8 +972,7 @@ test("the arena, the gallery, the root JSON and the sitemap point to the house's
   assert.match(subnav, /<a href="\/house">\/house<\/a> · the house's own card/);
 
   const root = await (await call(makeEnv(), "/", { headers: { accept: "application/json" } })).json();
-  assert.equal(Object.keys(root.routes).at(-1), "house_card", "appended; no earlier key moves");
-  assert.equal(Object.keys(root.routes).at(-2), "guest_card");
+  assert.deepEqual(Object.keys(root.routes).slice(-3), ["guest_card", "house_card", "symbolon"], "appended; no earlier key moves");
   assert.match(root.routes.house_card, /^GET \/house /);
   assert.match(root.routes.house_card, /HTML or JSON/);
   assert.match(root.routes.house_card, /source text/);

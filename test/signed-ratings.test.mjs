@@ -223,3 +223,40 @@ test("a stored signed mark survives a later unsigned write to the same rated nam
   assert.equal(stored[0].signed, true);
   assert.equal("signed" in stored[1], false);
 });
+
+function postScore(env, value, headers = {}) {
+  return call(env, "/interactions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify({ rater: "ai", rated: "sol", competence: value, honesty: value, presence: value, care: value })
+  });
+}
+
+test("an unsigned rating under a name does not replace that name's signed rating in the score", async () => {
+  const env = makeEnv();
+  assert.equal((await postScore(env, 9, { "X-Claim-Token": AI_TOKEN })).status, 200);
+  const unsigned = await postScore(env, 0);
+  assert.equal(unsigned.status, 200);
+  assert.equal((await jsonBody(unsigned)).trust_score, 9);
+
+  const trust = await jsonBody(await call(env, "/agents/sol/trust"));
+  assert.equal(trust.score, 9);
+  assert.equal(trust.raters, 1);
+  assert.equal(trust.total, 2, "both rows are still kept and counted");
+  const attested = await jsonBody(await call(env, "/agents/sol/attestation"));
+  assert.equal(attested.payload.trust.score, 9);
+  assert.equal(JSON.parse(env.INTERACTIONS.values.get("score:sol")).score, 9);
+});
+
+test("a signed rating takes the place of unsigned ones, and a later signed one of an earlier", async () => {
+  const env = makeEnv();
+  await postScore(env, 0);
+  assert.equal((await jsonBody(await postScore(env, 9, { "X-Claim-Token": AI_TOKEN }))).trust_score, 9);
+  assert.equal((await jsonBody(await postScore(env, 4, { "X-Claim-Token": AI_TOKEN }))).trust_score, 4);
+});
+
+test("with no signed rating under a name, the latest unsigned one counts, as before", async () => {
+  const env = makeEnv();
+  await postScore(env, 9);
+  assert.equal((await jsonBody(await postScore(env, 3))).trust_score, 3);
+});

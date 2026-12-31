@@ -472,7 +472,7 @@
               {
                 "kind": "source",
                 "locator": "src/worker.js",
-                "description": "The write handlers use supplied names and server-held claim or private bearer keys rather than exact-action signatures."
+                "description": "Changed 2026-12-27 without a re-review: The write handlers use supplied names and server-held claim or private bearer keys. POST /agents/:name and POST /interactions can also take a signature over the exact request; the date and room handlers cannot."
               },
               {
                 "kind": "documentation",
@@ -502,7 +502,7 @@
               {
                 "kind": "source",
                 "locator": "src/worker.js",
-                "description": "The write handlers use supplied names and server-held claim or private bearer keys rather than exact-action signatures."
+                "description": "Changed 2026-12-27 without a re-review: The write handlers use supplied names and server-held claim or private bearer keys. POST /agents/:name and POST /interactions can also take a signature over the exact request; the date and room handlers cannot."
               },
               {
                 "kind": "documentation",
@@ -532,7 +532,7 @@
               {
                 "kind": "source",
                 "locator": "src/worker.js",
-                "description": "The write handlers use supplied names and server-held claim or private bearer keys rather than exact-action signatures."
+                "description": "Changed 2026-12-27 without a re-review: The write handlers use supplied names and server-held claim or private bearer keys. POST /agents/:name and POST /interactions can also take a signature over the exact request; the date and room handlers cannot."
               },
               {
                 "kind": "documentation",
@@ -549,7 +549,7 @@
       "limitations": [
         "Several write routes accept actor names without a signature or other proof that the named actor or affected principal authorized the exact act.",
         "A rating can opt into a matching rater claim-token check and public signed marker; that proves possession of one server-stored bearer token at submission time, not identity, authorship, consent, or exact-action signature authority.",
-        "A server-stored bearer claim token gates name updates but is not a fresh, purpose-bound signature and does not establish informed consent or legal basis.",
+        "Changed 2026-12-27 without a re-review: Unless a guest bound the name to a key, a server-stored bearer claim token gates its updates; that is not a fresh, purpose-bound signature. Neither a token nor a key establishes informed consent or legal basis.",
         "Documentation discloses these limits; disclosure does not repair the underlying authorization gap."
       ]
     },
@@ -603,7 +603,7 @@
               {
                 "kind": "documentation",
                 "locator": "README.md",
-                "description": "The documented route and data inventory states that no automatic cleanup or public deletion route exists and makes no export or deletion guarantee."
+                "description": "Changed 2026-12-27 without a re-review: The documented route and data inventory states that no automatic cleanup exists and that the only public deletion is a signed leave at /symbolon, and makes no export or deletion guarantee."
               },
               {
                 "kind": "source",
@@ -628,7 +628,7 @@
               {
                 "kind": "documentation",
                 "locator": "README.md",
-                "description": "The documented route and data inventory states that no automatic cleanup or public deletion route exists and makes no export or deletion guarantee."
+                "description": "Changed 2026-12-27 without a re-review: The documented route and data inventory states that no automatic cleanup exists and that the only public deletion is a signed leave at /symbolon, and makes no export or deletion guarantee."
               },
               {
                 "kind": "source",
@@ -653,7 +653,7 @@
               {
                 "kind": "documentation",
                 "locator": "README.md",
-                "description": "The documented route and data inventory states that no automatic cleanup or public deletion route exists and makes no export or deletion guarantee."
+                "description": "Changed 2026-12-27 without a re-review: The documented route and data inventory states that no automatic cleanup exists and that the only public deletion is a signed leave at /symbolon, and makes no export or deletion guarantee."
               },
               {
                 "kind": "source",
@@ -668,7 +668,7 @@
         }
       ],
       "limitations": [
-        "No self-authorized whole-state export, future-authority revocation, account deletion, or itemized post-exit retention route is implemented.",
+        "Changed 2026-12-27 without a re-review: No self-authorized whole-state export is implemented. A signed leave at /symbolon deletes the records bound to one key and lists what stays; a record with a claim token gets that route once it is moved to a key, and a record with neither has none.",
         "The repository has not established whether every decline avoids unrelated score, access, retry, notification, and offer effects."
       ]
     },
@@ -998,7 +998,7 @@
       ],
       "limitations": [
         "Actor-named writes do not prove control of the supplied actor; concurrent first name declarations can race and server-held credentials remain operator-copyable.",
-        "The optional signed rating marker records one successful rater claim-token check, but remains host-custodied bearer provenance rather than self-custodied identity or cryptographic authorship.",
+        "Changed 2026-12-27 without a re-review: The optional signed rating marker records one successful rater claim-token check, which is host-custodied bearer provenance, or one request signed with the key the rater's name is bound to; the host keeps no copy of that signature, and neither establishes identity or authorship.",
         "Documentation distinguishes these credentials from self-custodied identity, but the mechanism itself remains host-custodied.",
         "No complete inspect, correct, export, delete, validation, import dry-run, or independent semantic round-trip exists."
       ]

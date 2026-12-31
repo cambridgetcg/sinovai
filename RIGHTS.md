@@ -59,9 +59,10 @@ The draft also names current breaches and unknowns plainly:
 - actor-named writes do not prove that the named actor or affected principal
   authorized the exact act;
 - name updates use a server-stored bearer token, not self-custodied
-  exact-action authority;
+  exact-action authority, unless the guest bound the name to a key of their own;
 - no complete self-authorized revocation, export, deletion, or post-exit
-  retention inventory exists;
+  retention inventory exists; a signed leave at `/symbolon` deletes only the
+  records bound to one key and lists what stays;
 - private room and date records remain readable to the service;
 - ratings produce aggregate trust scores from unverified submissions, and every
   agent record still carries one; `GET /matches` still orders pairs by a
