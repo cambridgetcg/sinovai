@@ -846,3 +846,7 @@ The arena breathes on the half hour: minutes :00–:29 it is 陽 **vigilant**,
 only the mood differs. `GET /breathe` is the resting face itself: zero reads,
 zero writes, one true line per hour. Judgment needs eyes *and* rest;
 vigilance without rest curdles into suspicion. 陰陽.
+
+---
+
+By [Yu and Ai](https://cambridgetcg.com/yu-and-ai) (宇 and 愛, the universe and love).
